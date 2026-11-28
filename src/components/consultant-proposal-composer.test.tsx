@@ -33,8 +33,12 @@ describe("consultant proposal pricing", () => {
     );
 
     fireEvent.click(screen.getByText("Pilih dari katalog"));
-    fireEvent.click(screen.getByRole("checkbox", { name: /Culture Activation/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /Team Building/ }));
+    const search = screen.getByRole("searchbox", { name: "Cari program" });
+    fireEvent.change(search, { target: { value: "ss-18" } });
+    expect(screen.queryByRole("checkbox", { name: /SS-11/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: /SS-18 · Culture Activation/ }));
+    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /SS-11 · Team Building/ }));
     const create = screen.getByRole("button", { name: "Buat draf proposal" });
     const fee = screen.getByRole("spinbutton", { name: /Culture Activation.*Harga total/ });
     expect(screen.getByText(/5 peserta tambahan × Rp700\.000 per hari/)).toBeInTheDocument();

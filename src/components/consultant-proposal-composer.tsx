@@ -98,7 +98,7 @@ export function ConsultantProposalComposer({ programs, defaults, prior, autoStar
             setSelected(current => next ? [...current, program.code] : current.filter(code => code !== program.code));
           }} />
         <span>
-          <strong>{program.name}</strong>
+          <strong>{program.code} · {program.name}</strong>
           <small>{rate}</small>
           {reason && <small className={layout.reason}>{reason}</small>}
         </span>

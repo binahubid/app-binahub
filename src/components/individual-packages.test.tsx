@@ -8,9 +8,9 @@ describe('locked individual packages',()=>{
   for(const link of screen.getAllByRole('link'))expect(link.getAttribute('href')).not.toMatch(/\/admin\/|\/individual\/trial/);
   expect(screen.queryByText(/Akses admin|simulasi pembayaran|Uji coba paket PE & RM/i)).not.toBeInTheDocument();
  });
- it('shows exact owner prices, leaves free entry active and never offers checkout',()=>{
+ it('keeps paid prices private, leaves free entry active and never offers checkout',()=>{
   render(<IndividualPackages freeHref="/insight/individual?utm_source=email"/>);
-  for(const price of ['59.000','89.000','69.000','119.000','299.000'])expect(screen.getByText(new RegExp(price.replace('.','\\.')))).toBeVisible();
+  for(const price of ['59.000','89.000','69.000','119.000','299.000'])expect(screen.queryByText(new RegExp(price.replace('.','\\.')))).not.toBeInTheDocument();
   expect(screen.getAllByText('Coming soon')).toHaveLength(5);
   expect(screen.getByRole('link',{name:'Mulai Self Diagnostic gratis'})).toHaveAttribute('href','/insight/individual?utm_source=email');
   expect(screen.queryByRole('button',{name:/beli|bayar/i})).not.toBeInTheDocument();

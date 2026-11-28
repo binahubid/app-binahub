@@ -23,7 +23,17 @@ export type ProposalView = {
     investmentNote?: string;
     nextStep?: string;
     learningObjectives?: string[];
-    selectedSolutions?: Array<{ code: string; name: string; nameEn?: string; focus: string; focusEn?: string }>;
+    selectedSolutions?: Array<{
+      code: string;
+      name: string;
+      nameEn?: string;
+      focus: string;
+      focusEn?: string;
+      benefits?: string[];
+      estimateIdr?: number | null;
+      estimateDays?: number;
+    }>;
+    consultationUrl?: string;
     commercialSnapshot?: {
       items: Array<{ name: string; quantity: number; pricingUnit: string }>;
       totalBeforeTax?: number;
@@ -51,6 +61,10 @@ const copy = {
     outputs: "Output yang disediakan",
     schedule: "Perkiraan waktu",
     investment: "Investasi",
+    programEstimate: "Estimasi investasi",
+    estimateBasis: (days: number) => `${days} hari · hingga 30 peserta`,
+    discussProgram: "Diskusikan program ini",
+    discussWithBinaHub: "Diskusikan dengan BinaHub",
     estimate: "Estimasi awal",
     commercial: "Total sebelum pajak",
     note: "Nilai dan ruang lingkup akhir akan dikonfirmasi setelah jumlah peserta, format, durasi, serta kebutuhan pelaksanaan disepakati.",
@@ -83,6 +97,10 @@ const copy = {
     outputs: "Expected outputs",
     schedule: "Indicative timeline",
     investment: "Investment",
+    programEstimate: "Estimated investment",
+    estimateBasis: (days: number) => `${days} ${days === 1 ? "day" : "days"} · up to 30 participants`,
+    discussProgram: "Discuss this program",
+    discussWithBinaHub: "Discuss with BinaHub",
     estimate: "Initial estimate",
     commercial: "Total before tax",
     note: "Final scope and investment will be confirmed after participant count, format, duration, and delivery requirements are agreed.",
@@ -122,16 +140,22 @@ export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downlo
   const t = copy[view.locale];
   const proposal = clientProposalCopy(view.proposal);
   const isStandard = proposal.proposalType === "standard" && proposal.documentKind === "commercial";
-  const pages = t.pages;
-  const title = proposal.documentKind === "preliminary" ? t.preliminary : t.proposal;
+  const discussion = proposal.consultationUrl;
+  const pages = discussion ? t.pages.filter((_, index) => index !== 4) : t.pages;
+  const title = proposal.documentKind === "preliminary" && !discussion ? t.preliminary : t.proposal;
   const date = new Date(view.issuedAt).toLocaleDateString(view.locale === "en" ? "en-US" : "id-ID", { day: "numeric", month: "long", year: "numeric" });
   const solutions = proposal.selectedSolutions || [];
+  const estimate = new Intl.NumberFormat(view.locale === "en" ? "en-US" : "id-ID", {
+    style: "currency", currency: "IDR", maximumFractionDigits: 0,
+  });
+  const lastPage = pages.length - 1;
+  const pageNumber = (index: number) => `${String(index).padStart(2, "0")} / ${String(lastPage).padStart(2, "0")}`;
 
   const changePage = useCallback((next: number) => {
-    if (next < 0 || next >= 6 || next === page) return;
+    if (next < 0 || next > lastPage || next === page) return;
     setDirection(next > page ? 1 : -1);
     setPage(next);
-  }, [page]);
+  }, [page, lastPage]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -150,11 +174,38 @@ export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downlo
       <div className="my-auto py-12"><p className="text-[10px] font-bold uppercase tracking-[0.27em] text-[#A37637]">{t.confidential}</p><h1 className="mt-8 max-w-[32rem] font-serif text-[clamp(2.6rem,7vw,4.3rem)] leading-[1.08] tracking-[-0.04em] text-[#172941]">{title}</h1><div className="mt-8 h-0.5 w-16 bg-[#B78742]" /><p className="mt-9 max-w-[30rem] text-lg leading-8 text-[#556477]">{proposal.proposedProgram || "BinaHub Signature Solutions"}</p></div>
       <div className="space-y-3 border-t border-[#DDDAD2] pt-6 text-sm"><div className="flex justify-between gap-5"><span className="text-[#7B8794]">{t.preparedFor}</span><strong className="text-right font-medium text-[#172941]">{view.company}</strong></div><div className="flex justify-between gap-5"><span className="text-[#7B8794]">{t.issued}</span><span className="text-right text-[#172941]">{date}</span></div></div>
     </div>,
-    <div key="context" className="flex min-h-full flex-col"><PageHeading number="01 / 05" title={t.summary} /><p className="max-w-[37rem] font-serif text-[clamp(1.1rem,2vw,1.45rem)] leading-[1.6] text-[#27384A]">{proposal.opening || t.about}</p>{view.challenge && <div className="mt-10 border-l-2 border-[#B78742] bg-[#F7F5F0] px-5 py-5"><p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#8E6B3C]">{t.context}</p><p className="mt-3 text-sm leading-7 text-[#4A5869]">{view.challenge}</p></div>}<Folio label={pages[1]} number={2} total={6} /></div>,
-    <div key="solutions" className="flex min-h-full flex-col"><PageHeading number="02 / 05" title={t.solutions} />{solutions.length > 0 ? <div className="space-y-6">{solutions.map((solution, index) => <div key={`${solution.code}-${index}`} className="border-t border-[#DCD9D1] pt-5"><div className="flex items-baseline gap-4"><span className="font-serif text-xl text-[#A37637]">{solution.code || String(index + 1).padStart(2, "0")}</span><h3 className="font-serif text-xl text-[#172941]">{view.locale === "en" ? solution.nameEn || solution.name : solution.name}</h3></div><p className="mt-2 pl-11 text-sm leading-6 text-[#667185]">{view.locale === "en" ? solution.focusEn || solution.focus : solution.focus}</p></div>)}</div> : <p className="text-sm leading-7 text-[#556477]">{proposal.proposedProgram}</p>}{(proposal.learningObjectives || []).length > 0 && <div className="mt-9"><p className="mb-4 text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{t.objectives}</p><BulletList items={proposal.learningObjectives || []} /></div>}<Folio label={pages[2]} number={3} total={6} /></div>,
-    <div key="delivery" className="flex min-h-full flex-col"><PageHeading number="03 / 05" title={t.delivery} /><p className="text-sm leading-7 text-[#556477]">{t.deliveryBody}</p><h3 className="mb-5 mt-10 text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{isStandard ? t.standardScope : t.scope}</h3><BulletList items={proposal.scope || []} />{proposal.deliverables?.length ? <div className="mt-8"><h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{t.outputs}</h3><BulletList items={proposal.deliverables} /></div> : null}{proposal.timeline && <p className="mt-8 border-t border-[#DCD9D1] pt-5 text-sm text-[#556477]"><strong className="mr-3 text-[#172941]">{t.schedule}</strong>{proposal.timeline}</p>}<Folio label={pages[3]} number={4} total={6} /></div>,
-    <div key="investment" className="flex min-h-full flex-col"><PageHeading number="04 / 05" title={t.investment} /><div className="border-y border-[#DCD9D1] py-6"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{proposal.documentKind === "preliminary" ? t.estimate : t.commercial}</p><p className="mt-5 font-serif text-[clamp(1.5rem,3.5vw,2.2rem)] leading-snug text-[#172941]">{proposal.investmentNote || (proposal.commercialSnapshot?.totalBeforeTax != null ? new Intl.NumberFormat(view.locale === "en" ? "en-US" : "id-ID", { style: "currency", currency: proposal.commercialSnapshot.currency || "IDR", maximumFractionDigits: 0 }).format(proposal.commercialSnapshot.totalBeforeTax) : t.note)}</p></div>{(proposal.commercialSnapshot?.items || []).length > 0 && <div className="mt-8 space-y-3">{proposal.commercialSnapshot?.items.map((item, index) => <div key={`${item.name}-${index}`} className="flex justify-between gap-4 border-b border-[#EEEAE3] pb-3 text-sm"><span className="text-[#334357]">{item.name}</span><span className="shrink-0 text-[#78818A]">× {item.quantity}</span></div>)}</div>}<p className="mt-8 text-xs leading-6 text-[#78818A]">{isStandard ? t.standardNote : t.note}</p>{proposal.commercialSnapshot?.validityDays && <p className="mt-3 text-xs text-[#78818A]">{t.validity} {proposal.commercialSnapshot.validityDays} {t.days}.</p>}<Folio label={pages[4]} number={5} total={6} /></div>,
-    <div key="next" className="flex min-h-full flex-col"><PageHeading number="05 / 05" title={t.next} /><p className="max-w-[35rem] font-serif text-[clamp(1.15rem,2.5vw,1.65rem)] leading-[1.55] text-[#27384A]">{proposal.nextStep || t.nextBody}</p><div className="mt-12 border-t border-[#DCD9D1] pt-7"><p className="text-sm leading-7 text-[#556477]">{t.about}</p><p className="mt-9 text-sm font-semibold text-[#173560]">Bina<span className="text-[#B78742]">Hub</span></p><p className="mt-1 text-xs text-[#78818A]">People. Learning. Elevated.<br />PT Binahub Solusi Transformasi</p></div><Folio label={pages[5]} number={6} total={6} /></div>,
+    <div key="context" className="flex min-h-full flex-col"><PageHeading number={pageNumber(1)} title={t.summary} /><p className="max-w-[37rem] font-serif text-[clamp(1.1rem,2vw,1.45rem)] leading-[1.6] text-[#27384A]">{proposal.opening || t.about}</p>{view.challenge && <div className="mt-10 border-l-2 border-[#B78742] bg-[#F7F5F0] px-5 py-5"><p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#8E6B3C]">{t.context}</p><p className="mt-3 text-sm leading-7 text-[#4A5869]">{view.challenge}</p></div>}<Folio label={pages[1]} number={2} total={pages.length} /></div>,
+    <div key="solutions" className="flex min-h-full flex-col">
+      <PageHeading number={pageNumber(2)} title={t.solutions} />
+      {solutions.length > 0 ? <div className="space-y-6">
+        {solutions.map((solution, index) => (
+          <section key={`${solution.code}-${index}`} className="border-t border-[#DCD9D1] pt-5">
+            <div className="flex items-baseline gap-4">
+              <span className="font-serif text-xl text-[#A37637]">{solution.code || String(index + 1).padStart(2, "0")}</span>
+              <h3 className="font-serif text-xl text-[#172941]">{view.locale === "en" ? solution.nameEn || solution.name : solution.name}</h3>
+            </div>
+            <p className="mt-2 text-sm leading-6 text-[#556477]">{view.locale === "en" ? solution.focusEn || solution.focus : solution.focus}</p>
+            {solution.benefits?.length ? <div className="mt-4"><BulletList items={solution.benefits} /></div> : null}
+            {solution.estimateIdr != null ? <div className="mt-4 text-sm text-[#173560]">
+              <p className="font-semibold">{t.programEstimate} · {estimate.format(solution.estimateIdr)}</p>
+              {solution.estimateDays && <p className="mt-1 text-[#556477]">{t.estimateBasis(solution.estimateDays)}</p>}
+            </div> : discussion && <a href={discussion} className="mt-3 inline-flex min-h-11 items-center gap-2 font-semibold text-[#173560]" referrerPolicy="no-referrer">
+              {t.discussProgram}<ArrowRight size={16} aria-hidden="true" />
+            </a>}
+          </section>
+        ))}
+      </div> : <p className="text-sm leading-7 text-[#556477]">{proposal.proposedProgram}</p>}
+      {proposal.learningObjectives?.length ? <div className="mt-9">
+        <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{t.objectives}</p>
+        <BulletList items={proposal.learningObjectives} />
+      </div> : null}
+      <Folio label={pages[2]} number={3} total={pages.length} />
+    </div>,
+    <div key="delivery" className="flex min-h-full flex-col"><PageHeading number={pageNumber(3)} title={t.delivery} /><p className="text-sm leading-7 text-[#556477]">{t.deliveryBody}</p><h3 className="mb-5 mt-10 text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{isStandard ? t.standardScope : t.scope}</h3><BulletList items={proposal.scope || []} />{proposal.deliverables?.length ? <div className="mt-8"><h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{t.outputs}</h3><BulletList items={proposal.deliverables} /></div> : null}{proposal.timeline && <p className="mt-8 border-t border-[#DCD9D1] pt-5 text-sm text-[#556477]"><strong className="mr-3 text-[#172941]">{t.schedule}</strong>{proposal.timeline}</p>}<Folio label={pages[3]} number={4} total={pages.length} /></div>,
+    ...(discussion ? [] : [
+      <div key="investment" className="flex min-h-full flex-col"><PageHeading number={pageNumber(4)} title={t.investment} /><div className="border-y border-[#DCD9D1] py-6"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{(proposal.documentKind === "preliminary" || solutions.some(solution => solution.estimateIdr != null)) ? t.estimate : t.commercial}</p><p className="mt-5 font-serif text-[clamp(1.5rem,3.5vw,2.2rem)] leading-snug text-[#172941]">{proposal.investmentNote || (proposal.commercialSnapshot?.totalBeforeTax != null ? new Intl.NumberFormat(view.locale === "en" ? "en-US" : "id-ID", { style: "currency", currency: proposal.commercialSnapshot.currency || "IDR", maximumFractionDigits: 0 }).format(proposal.commercialSnapshot.totalBeforeTax) : t.note)}</p></div>{(proposal.commercialSnapshot?.items || []).length > 0 && <div className="mt-8 space-y-3">{proposal.commercialSnapshot?.items.map((item, index) => <div key={`${item.name}-${index}`} className="flex justify-between gap-4 border-b border-[#EEEAE3] pb-3 text-sm"><span className="text-[#334357]">{item.name}</span><span className="shrink-0 text-[#78818A]">× {item.quantity}</span></div>)}</div>}<p className="mt-8 text-xs leading-6 text-[#78818A]">{isStandard ? t.standardNote : t.note}</p>{proposal.commercialSnapshot?.validityDays && <p className="mt-3 text-xs text-[#78818A]">{t.validity} {proposal.commercialSnapshot.validityDays} {t.days}.</p>}<Folio label={pages[4]} number={5} total={pages.length} /></div>,
+    ]),
+    <div key="next" className="flex min-h-full flex-col"><PageHeading number={pageNumber(lastPage)} title={t.next} /><p className="max-w-[35rem] font-serif text-[clamp(1.15rem,2.5vw,1.65rem)] leading-[1.55] text-[#27384A]">{proposal.nextStep || t.nextBody}</p>{discussion && <a href={discussion} className="mt-5 inline-flex min-h-11 items-center gap-2 font-semibold text-[#173560]" referrerPolicy="no-referrer">{t.discussWithBinaHub}<ArrowRight size={16} aria-hidden="true" /></a>}<div className="mt-12 border-t border-[#DCD9D1] pt-7"><p className="text-sm leading-7 text-[#556477]">{t.about}</p><p className="mt-9 text-sm font-semibold text-[#173560]">Bina<span className="text-[#B78742]">Hub</span></p><p className="mt-1 text-xs text-[#78818A]">People. Learning. Elevated.<br />PT Binahub Solusi Transformasi</p></div><Folio label={pages[lastPage]} number={pages.length} total={pages.length} /></div>,
   ];
 
   return <main className={`${styles.stage} min-h-screen px-4 pb-7 pt-5 text-[#172941] sm:px-8 sm:pt-7`}>

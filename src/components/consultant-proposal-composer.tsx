@@ -22,6 +22,11 @@ export function ConsultantProposalComposer({ programs, defaults, prior, autoStar
   const { locale, t } = useConsultantLocale();
   const [selected, setSelected] = useState(() => prior?.programs.map(program => program.code) ?? []);
   const [participants, setParticipants] = useState(prior?.participants ?? defaults?.participants ?? 0);
+  const [days, setDays] = useState(prior?.days ?? defaults?.days);
+  const [manualPrices, setManualPrices] = useState<Record<string, string>>(() => Object.fromEntries(
+    (prior?.programs ?? []).filter(program => program.pricingSource === "manual" && program.total !== null)
+      .map(program => [program.code, String(program.total)]),
+  ));
   const [matches, setMatches] = useState<ProposalSuggestions>();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<ConsultantRequestError>();
@@ -63,6 +68,14 @@ export function ConsultantProposalComposer({ programs, defaults, prior, autoStar
 
   const reasons = new Map(matches?.programs.map(({ code, reason }) => [code, reason]));
   const selectedPrograms = programs.filter(program => selected.includes(program.code));
+  const manualPrograms = selectedPrograms.filter(program => program.dailyRateIdr === null
+    || (days != null && days >= 0.5 && !Number.isInteger(days) && !(days === 0.5 && program.halfDayMinimum)));
+  const maxPrice = 1_000_000_000_000;
+  const missingPrice = manualPrograms.some(program => {
+    const amount = Number(manualPrices[program.code]);
+    return !Number.isSafeInteger(amount) || amount <= 0 || amount > maxPrice;
+  }) || components.some(component => component.amountIdr === null || !Number.isSafeInteger(component.amountIdr)
+    || component.amountIdr < 0 || component.amountIdr > maxPrice);
   const featured = [...new Set([...(reasons.keys()), ...(prior?.programs.map(p => p.code) ?? [])])]
     .flatMap(code => programs.filter(program => program.code === code));
   const otherPrograms = programs.filter(program => !featured.includes(program));
@@ -71,8 +84,10 @@ export function ConsultantProposalComposer({ programs, defaults, prior, autoStar
   const option = (program: Program) => {
     const checked = selected.includes(program.code);
     const rate = program.dailyRateIdr !== null
-      ? t("{0} per hari · {1}", [consultantMoney(program.dailyRateIdr), program.capacity])
-      : `${program.pricingModel} · ${program.capacity}`;
+      ? program.includedParticipants != null
+        ? t("{0} per hari · hingga {1} peserta", [consultantMoney(program.dailyRateIdr), program.includedParticipants])
+        : t("{0} per hari · {1}", [consultantMoney(program.dailyRateIdr), program.capacity])
+      : t("Harga ditetapkan sesuai ruang lingkup");
     const reason = reasons.get(program.code);
     return (
       <label key={program.code} className={layout.choice} data-selected={checked}>
@@ -101,7 +116,12 @@ export function ConsultantProposalComposer({ programs, defaults, prior, autoStar
     : prior ? "Pilihan dan rincian diambil dari draf terakhir." : "");
   const needsChecklist = ["SPIN_ANSWERS_INVALID", "SPIN_INVALID_REQUEST", "CONSULTANT_CHECKLIST_REQUIRED"]
     .includes(failure?.code ?? "");
-  const showBatches = participants > 30 && selectedPrograms.some(program => program.dailyRateIdr !== null);
+  const surcharges = selectedPrograms.flatMap(program => {
+    const { includedParticipants, additionalParticipantRateIdr } = program;
+    if (includedParticipants == null || additionalParticipantRateIdr == null || participants <= includedParticipants
+        || manualPrograms.includes(program) || !Number.isFinite(participants)) return [];
+    return [{ ...program, extraParticipants: participants - includedParticipants, additionalParticipantRateIdr }];
+  });
   const scopeId = "proposal-scope-hint";
 
   return (
@@ -148,11 +168,13 @@ export function ConsultantProposalComposer({ programs, defaults, prior, autoStar
           </p>}
           <div className={layout.fields}>
             <label className={s.field}>{t("Hari per program")}
-              <input name="days" type="number" min={0.5} max={365} step={0.5} defaultValue={prior?.days ?? defaults?.days} required />
+              <input name="days" type="number" min={0.5} max={365} step={0.5} defaultValue={prior?.days ?? defaults?.days}
+                onChange={e => setDays(e.target.value === "" ? undefined : e.target.valueAsNumber)} required />
             </label>
             <label className={s.field}>{t("Jumlah peserta")}
               <input name="participants" type="number" min={1} max={100000} defaultValue={prior?.participants ?? defaults?.participants}
-                onChange={e => setParticipants(e.target.valueAsNumber)} required aria-describedby={showBatches ? "proposal-batch-note" : undefined} />
+                onChange={e => setParticipants(e.target.valueAsNumber)} required
+                aria-describedby={surcharges.length ? "proposal-participant-note" : undefined} />
             </label>
             <label className={s.field}>{t("Format")}
               <select name="venue" defaultValue={prior?.venue || defaults?.venue || ""} required>
@@ -168,11 +190,28 @@ export function ConsultantProposalComposer({ programs, defaults, prior, autoStar
                 placeholder={t("Kota atau tempat pelaksanaan")} />
             </label>
           </div>
-          {showBatches && <p id="proposal-batch-note" className={layout.batchNote}>
-            {t("Estimasi program bertarif harian memakai {0} batch, masing-masing maksimal 30 peserta.", [Math.ceil(participants / 30)])}
-          </p>}
+          {surcharges.length > 0 && <ul id="proposal-participant-note" className={layout.participantNote}>
+            {surcharges.map(program => <li key={program.code}>
+              {t("{0} · {1} peserta tambahan × {2} per hari", [
+                program.name, program.extraParticipants, consultantMoney(program.additionalParticipantRateIdr),
+              ])}
+            </li>)}
+          </ul>}
         </section>
       </div>
+      {manualPrograms.length > 0 && <section className={layout.section} aria-labelledby="proposal-manual-prices">
+        <h3 id="proposal-manual-prices">{t("Harga program manual")}</h3>
+        <p className={layout.fieldIntro}>{t("Setelah meeting, diskusikan cakupan dengan tim BinaHub lalu isi total harga untuk jumlah peserta dan durasi di atas.")}</p>
+        <div className={layout.fields}>
+          {manualPrograms.map(program => <label key={program.code} className={s.field}>
+            {t("{0} · Harga total (Rp)", [program.name])}
+            <input name={`programPrice-${program.code}`} type="number" inputMode="numeric"
+              min={1} max={maxPrice} step={1} required value={manualPrices[program.code] ?? ""}
+              placeholder={t("Contoh: 35000000")}
+              onChange={event => setManualPrices(current => ({ ...current, [program.code]: event.target.value }))} />
+          </label>)}
+        </div>
+      </section>}
       <div className={layout.section} aria-labelledby="proposal-components-title">
         <div className={layout.sectionHeader}>
           <h3 id="proposal-components-title">{t("Komponen tambahan")}</h3>
@@ -183,7 +222,7 @@ export function ConsultantProposalComposer({ programs, defaults, prior, autoStar
             <Plus size={15} aria-hidden="true" />{t("Tambah komponen")}
           </button>
         </div>
-        <p className={layout.fieldIntro}>{t("Opsional. Masukkan biaya di luar tarif program, seperti akomodasi atau sewa tempat yang diminta klien. Kosongkan nominal jika masih perlu dikonfirmasi.")}</p>
+        <p className={layout.fieldIntro}>{t("Opsional. Tambahkan biaya seperti sewa tempat atau akomodasi yang sudah ditetapkan.")}</p>
         {components.map((component, index) => (
           <div key={component.id} className={layout.componentRow}>
             <label className={s.field}>{t("Nama komponen {0}", [index + 1])}
@@ -191,8 +230,11 @@ export function ConsultantProposalComposer({ programs, defaults, prior, autoStar
                 placeholder={t("Contoh: Sewa ruang pelatihan")} />
             </label>
             <label className={s.field}>{t("Total komponen {0} (Rp)", [index + 1])}
-              <input name="additionalAmount" type="number" min={0} max={1_000_000_000_000} step={1}
-                defaultValue={component.amountIdr ?? undefined} placeholder={t("Perlu konfirmasi")} />
+              <input name="additionalAmount" type="number" inputMode="numeric" min={0} max={maxPrice} step={1} required
+                value={component.amountIdr ?? ""} onChange={event => {
+                  const amountIdr = Number.isFinite(event.target.valueAsNumber) ? event.target.valueAsNumber : null;
+                  setComponents(current => current.map(item => item.id === component.id ? { ...item, amountIdr } : item));
+                }} />
             </label>
             <button type="button" className={s.button} aria-label={t("Hapus komponen {0}", [index + 1])}
               onClick={() => setComponents(current => current.filter(item => item.id !== component.id))}>
@@ -226,9 +268,12 @@ export function ConsultantProposalComposer({ programs, defaults, prior, autoStar
           <p className={layout.selection} role="status">{selectedPrograms.length
             ? new Intl.ListFormat(locale === "en" ? "en" : "id").format(selectedPrograms.map(program => program.name))
             : t("Pilih minimal satu program.")}</p>
-          {selectedPrograms.length > 0 && <p className={layout.fieldIntro}>{t("Tinjau isi PDF setelah draf dibuat.")}</p>}
+          {selectedPrograms.length > 0 && <p id="proposal-submit-hint" className={layout.fieldIntro} role="status">
+            {t(missingPrice ? "Isi harga semua program dan komponen yang dipilih sebelum membuat draf." : "Tinjau isi PDF setelah draf dibuat.")}
+          </p>}
         </div>
-        <button className={s.primary} disabled={busy || selectedPrograms.length === 0}>
+        <button className={s.primary} disabled={busy || selectedPrograms.length === 0 || missingPrice}
+          aria-describedby={selectedPrograms.length > 0 ? "proposal-submit-hint" : undefined}>
           {t("Buat draf proposal")}<ArrowRight size={16} aria-hidden="true" />
         </button>
       </div>

@@ -35,23 +35,31 @@ export function SpinReport({report:r}:{report:Report}){
    <div className={styles.sectionHeading}><div><h2 id="spin-programs-title">{review?'Opsi program untuk konsultasi':'Program yang relevan'}</h2><p>{review?'Bahan diskusi, bukan penawaran yang telah ditetapkan.':'Alasan kecocokan, kompetensi yang dikembangkan, dan hasil program.'}</p></div>{programs.length>0&&<span className={styles.count}>{programs.length} program</span>}</div>
    {programs.length?<div>{programs.map(program=>{
     const investment=r.investments.find(item=>item.name===program.name);
+    const amount=investment?.baseAmountIdr;
+    const discussion=r.bookingUrl||`mailto:admin@binahub.id?subject=${encodeURIComponent('Diskusi program '+program.name)}`;
     return <section key={program.code} className={styles.program} aria-label={program.name}>
      <header className={styles.programHeading}><span className={styles.programCode}>{program.code}</span><h3>{program.name}</h3></header>
      <div className={styles.programGrid}><div><h4>Kenapa program ini relevan?</h4>
       <dl className={styles.evidence}>{program.evidence.map((e,index)=><div key={index}><dt>{e.need}</dt><dd><ArrowDown size={14} aria-hidden="true"/><span>{e.objective}</span></dd></div>)}</dl>
       {!!program.competencies?.length&&<div className={styles.competencies}><h4>Kompetensi yang dikembangkan</h4><ul>{program.competencies.map(name=><li key={name}>{name}</li>)}</ul><p>Fokus pengembangan program, bukan skor atau hasil pengukuran kompetensi Anda.</p></div>}
-     </div><aside className={styles.scope}><h4>{review?'Ruang lingkup untuk dibahas':'Investasi indikatif'}</h4>
-      <p className={styles.price}>{investment?.baseAmountIdr!=null?money(investment.baseAmountIdr):'Disesuaikan setelah konsultasi'}</p>
-      {investment&&<><dl><div><dt>Durasi</dt><dd>{investment.duration}</dd></div><div><dt>Kapasitas</dt><dd>{investment.capacity}</dd></div></dl><p className={styles.included}>Termasuk {investment.included.join(' dan ')}.</p><p className={styles.note}>{investment.note}</p></>}
+     </div><aside className={styles.scope}>
+      {amount!=null && investment ? <>
+       <h4>Estimasi investasi</h4><p className={styles.price}>{money(amount)}</p>
+       <dl><div><dt>Durasi</dt><dd>{investment.duration}</dd></div><div><dt>Peserta</dt><dd>{investment.capacity}</dd></div></dl>
+       <p className={styles.included}>Termasuk {investment.included.join(' dan ')}.</p><p className={styles.note}>{investment.note}</p>
+      </> : <>
+       <h4>Rancang program bersama BinaHub</h4>
+       <p className={styles.note}>Mari bahas sasaran, peserta, dan cakupan yang sesuai dengan kebutuhan Anda.</p>
+       <a className={styles.action} href={discussion}>Diskusikan program ini<ArrowRight size={16} aria-hidden="true"/></a>
+      </>}
       {program.outputs.length>0&&<><h4>Hasil yang dibawa pulang</h4><ul className={styles.outputs}>{program.outputs.map(text=><li key={text}><Check size={15} aria-hidden="true"/><span>{text}</span></li>)}</ul></>}
-      {review&&<p className={styles.note}>Program merupakan salah satu bagian dari pendekatan pengembangan. Kebutuhan proses, dukungan kerja, dan investasi perlu diselaraskan bersama.</p>}
      </aside></div>
      {program.components.length>0&&<details className={styles.details}><summary>Lihat materi dan komponen program</summary><ul>{program.components.map(text=><li key={text}>{text}</li>)}</ul></details>}
     </section>;
    })}</div>:<div className={styles.empty}><h3>Belum ada program yang ditetapkan</h3><p>{advisory.description}</p><a href="mailto:admin@binahub.id">Bahas kebutuhan dengan BinaHub <ArrowRight size={16} aria-hidden="true"/></a></div>}
   </section>
   <section className={styles.section} aria-labelledby="spin-planning-title"><div className={styles.planning}>
-   <div><h2 id="spin-planning-title">Sebelum pelaksanaan</h2><p className={styles.intro}>Hal yang perlu dipastikan bersama agar program sesuai kebutuhan.</p><ul className={styles.checklist}>{r.confirmations.map(text=><li key={text}><span className={styles.checkBox} aria-hidden="true"/><span>{text}</span></li>)}</ul><p className={styles.note}>{r.taxNote}</p></div>
+   <div><h2 id="spin-planning-title">Sebelum pelaksanaan</h2><p className={styles.intro}>Hal yang perlu dipastikan bersama agar program sesuai kebutuhan.</p><ul className={styles.checklist}>{r.confirmations.map(text=><li key={text}><span className={styles.checkBox} aria-hidden="true"/><span>{text}</span></li>)}</ul>{r.taxNote&&<p className={styles.note}>{r.taxNote}</p>}</div>
    <aside className={styles.next}><h2>Langkah berikutnya</h2><ol><li>Selaraskan sasaran dan prioritas.</li><li>Tentukan peserta, ruang lingkup, dan jadwal.</li><li>Finalisasi proposal dan pelaksanaan.</li></ol><p>Preferensi Anda: {r.nextStep}</p><a className={styles.action} href={r.bookingUrl||'mailto:admin@binahub.id'} {...(r.bookingUrl?{target:'_blank',rel:'noopener noreferrer'}:{})}>{r.bookingUrl?'Jadwalkan konsultasi':'Hubungi tim BinaHub'}<ArrowRight size={17} aria-hidden="true"/></a></aside>
   </div></section>
   <details className={styles.context}><summary>Lihat konteks dan rincian kebutuhan</summary><ul className={styles.summaryPoints}>{spinSummaryPoints(r.summary.situation).map(point=><li key={point}>{point}</li>)}</ul><dl>{r.snapshot.map(row=><div key={row.label}><dt>{row.label}</dt><dd><ul className={styles.summaryPoints}>{spinSummaryPoints(row.value).map(point=><li key={point}>{point}</li>)}</ul></dd></div>)}</dl><p className={styles.note}>Dampak dan konsekuensi berdasarkan informasi responden, belum diverifikasi secara independen.</p></details>

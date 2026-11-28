@@ -34,6 +34,9 @@ export type Program = {
   code: string;
   name: string;
   dailyRateIdr: number | null;
+  additionalParticipantRateIdr?: number;
+  includedParticipants?: number;
+  halfDayMinimum?: boolean;
   pricingModel: string;
   capacity: string;
 };
@@ -52,6 +55,7 @@ export type Proposal = {
       dailyRate: number | null;
       total: number | null;
       priceBasis?: string;
+      pricingSource?: "catalog" | "manual";
     }[];
     days: number;
     participants: number;

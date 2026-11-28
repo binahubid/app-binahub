@@ -26,6 +26,8 @@ describe('consulting report dashboard',()=>{
   render(<SpinReport report={{...spinSyntheticReport,solutions:[],exploration:spinSyntheticReport.solutions,investments:[],advisory:{status:'review_required',title:'Opsi program untuk dibahas bersama',description:'Kebutuhan proses dan pembelajaran perlu diselaraskan.',reasons:['Pelatihan saja belum cukup.']}}}/>);
   expect(screen.getByRole('heading',{name:'Meeting Excellence & Facilitation'})).toBeInTheDocument();
   expect(screen.getByText('Pelatihan saja belum cukup.')).toBeInTheDocument();
+  expect(screen.getByRole('link',{name:'Diskusikan program ini'})).toBeInTheDocument();
+  expect(screen.queryByText('Disesuaikan setelah konsultasi')).not.toBeInTheDocument();
   expect(screen.queryByText(/25\.000\.000/)).not.toBeInTheDocument();
  });
  it('reads an unchanged legacy report honestly without inventing competencies or catalog options',()=>{

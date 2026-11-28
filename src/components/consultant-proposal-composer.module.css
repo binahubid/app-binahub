@@ -131,14 +131,16 @@
   gap: 12px;
 }
 .fields { align-items: end; }
-.batchNote {
+.participantNote {
   color: #344c6e;
   background: #f4f7fc;
   border-radius: 8px;
   padding: 10px 12px;
   font-size: 13px;
   margin-top: 12px;
+  list-style: none;
 }
+.participantNote li + li { margin-top: 6px; }
 .notes {
   border: 1px solid #dce4ef;
   border-radius: 12px;

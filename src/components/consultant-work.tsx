@@ -740,7 +740,7 @@ export function ConsultantWork({ id }: { id: string }) {
                 <details className={s.details} key={p.id} id={"proposal-" + p.id} tabIndex={-1}>
                   <summary>{t("Revisi {0}", [p.revision])} · {t(p.status === "sent" ? "Terkirim" : current ? "Draf siap ditinjau" : "Draf · Perlu revisi")} · {p.snapshot.total === null ? t("Investasi perlu konfirmasi") : consultantMoney(p.snapshot.total)}</summary>
                   {!current && <p className={s.attentionText}>{t(refreshingChecklist ? "Memuat versi checklist terbaru…"
-                    : p.priceRefresh ? "Buat draf baru agar estimasi mengikuti tarif katalog."
+                    : p.priceRefresh ? "Buat draf baru dengan nominal lengkap dan tarif terbaru."
                     : "Revisi ini memakai checklist sebelumnya dan tidak dapat dijadikan lampiran baru.")}</p>}
                   <p>
                     {consultantDate(p.created_at)} · {p.snapshot.days} {t("hari ·")}{" "}
@@ -821,9 +821,15 @@ export function ConsultantWork({ id }: { id: string }) {
                   onOpenChecklist={() => move({ section: "meeting", target: "checklist" })}
                   onSubmit={(e) => submit(e, async (f) => {
                     const amounts = f.getAll("additionalAmount");
+                    const programCodes = f.getAll("programs").map(String);
+                    const manualPrices = programCodes.flatMap(code => {
+                      const amount = f.get(`programPrice-${code}`);
+                      return amount === null ? [] : [{ code, amountIdr: Number(amount) }];
+                    });
                     const created = await consultantRequest<Proposal>(`${endpoint}/proposals`, {
                       version,
-                      programCodes: f.getAll("programs"),
+                      programCodes,
+                      ...(manualPrices.length ? { manualPrices } : {}),
                       days: Number(f.get("days")),
                       participants: Number(f.get("participants")),
                       venue: value(f, "venue"),

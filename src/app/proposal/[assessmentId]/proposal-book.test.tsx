@@ -38,4 +38,25 @@ describe("client proposal book", () => {
     render(<ProposalBook view={{ ...view, locale: "en" }} downloadUrl="#test" />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Solution Proposal");
   });
+  it("shows a standard estimate and a discussion action without an investment page for a mixed proposal", () => {
+    const consultationUrl = "https://cal.com/binahub/konsultasi";
+    render(<ProposalBook view={{
+      ...view,
+      proposal: {
+        documentKind: "preliminary", consultationUrl,
+        selectedSolutions: [
+          { code: "SS-12", name: "Trust", focus: "Kolaborasi", estimateIdr: 25_000_000, estimateDays: 1 },
+          { code: "SS-32", name: "Development Planning", focus: "Rencana belajar", benefits: ["Rencana pengembangan 90 hari"], estimateIdr: null },
+        ],
+      },
+    }} downloadUrl="#test" />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Proposal Solusi");
+    expect(screen.queryByRole("button", { name: /^Investasi/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Solusi, 3 / 5" }));
+    expect(screen.getByText(/25\.000\.000/)).toBeInTheDocument();
+    expect(screen.getByText("Rencana pengembangan 90 hari")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Diskusikan program ini" })).toHaveAttribute("href", consultationUrl);
+    fireEvent.click(screen.getByRole("button", { name: "Langkah berikutnya, 5 / 5" }));
+    expect(screen.getByRole("button", { name: "Halaman berikutnya" })).toBeDisabled();
+  });
 });

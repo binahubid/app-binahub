@@ -5,7 +5,8 @@ import { spinSummaryPoints } from '@/lib/spin-summary-points';
 
 const money=(amount:number)=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(amount);
 export function SpinReport({report:r}:{report:Report}){
- const programs=r.solutions.length?r.solutions:r.exploration||[];
+ const programs=[...r.solutions,...(r.exploration||[])];
+ const reviewCodes=new Set((r.exploration||[]).map(program=>program.code));
  const review=!r.solutions.length&&programs.length>0;
  const advisory=r.advisory||{
   title:programs.length?'Arah pengembangan yang direkomendasikan':'Mari perjelas arah pengembangan Anda',
@@ -32,16 +33,16 @@ export function SpinReport({report:r}:{report:Report}){
    </div>
   </section>
   <section className={styles.section} aria-labelledby="spin-programs-title">
-   <div className={styles.sectionHeading}><div><h2 id="spin-programs-title">{review?'Opsi program untuk konsultasi':'Program yang relevan'}</h2><p>{review?'Bahan diskusi, bukan penawaran yang telah ditetapkan.':'Alasan kecocokan, kompetensi yang dikembangkan, dan hasil program.'}</p></div>{programs.length>0&&<span className={styles.count}>{programs.length} program</span>}</div>
+   <div className={styles.sectionHeading}><div><h2 id="spin-programs-title">{review?'Opsi program untuk konsultasi':'Program yang relevan'}</h2><p>{review?'Bahas sasaran dan ruang lingkup sebelum menetapkan program.':'Alasan kecocokan, kompetensi yang dikembangkan, dan hasil program.'}</p></div>{programs.length>0&&<span className={styles.count}>{programs.length} program</span>}</div>
    {programs.length?<div>{programs.map(program=>{
     const investment=r.investments.find(item=>item.name===program.name);
     const amount=investment?.baseAmountIdr;
     const discussion=r.bookingUrl||`mailto:admin@binahub.id?subject=${encodeURIComponent('Diskusi program '+program.name)}`;
     return <section key={program.code} className={styles.program} aria-label={program.name}>
-     <header className={styles.programHeading}><span className={styles.programCode}>{program.code}</span><h3>{program.name}</h3></header>
+     <header className={styles.programHeading}><span className={styles.programCode}>{program.code}{!review&&reviewCodes.has(program.code)?' · Opsi untuk dibahas':''}</span><h3>{program.name}</h3></header>
      <div className={styles.programGrid}><div><h4>Kenapa program ini relevan?</h4>
       <dl className={styles.evidence}>{program.evidence.map((e,index)=><div key={index}><dt>{e.need}</dt><dd><ArrowDown size={14} aria-hidden="true"/><span>{e.objective}</span></dd></div>)}</dl>
-      {!!program.competencies?.length&&<div className={styles.competencies}><h4>Kompetensi yang dikembangkan</h4><ul>{program.competencies.map(name=><li key={name}>{name}</li>)}</ul><p>Fokus pengembangan program, bukan skor atau hasil pengukuran kompetensi Anda.</p></div>}
+      {!!program.competencies?.length&&<div className={styles.competencies}><h4>Kompetensi yang dikembangkan</h4><ul>{program.competencies.map(name=><li key={name}>{name}</li>)}</ul><p>Kompetensi berikut menggambarkan fokus pengembangan program.</p></div>}
      </div><aside className={styles.scope}>
       {amount!=null && investment ? <>
        <h4>Estimasi investasi</h4><p className={styles.price}>{money(amount)}</p>

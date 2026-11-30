@@ -18,6 +18,9 @@ type CatalogModule = {
   capacity?: string | null;
   serviceBrand?: string | null;
   notes?: string | null;
+  coreCompetencies?: string[];
+  secondaryCompetencies?: string[];
+  specialProgram?: boolean;
   standardScope: string | null;
   deliverables: string | null;
   durationLabel: string | null;
@@ -114,7 +117,7 @@ export default async function PublicCatalogPage({ searchParams }: { searchParams
                 return <article id={module.code} key={module.id} className="flex flex-col border border-slate-200 bg-white p-6 shadow-[0_16px_45px_-36px_rgba(15,23,42,0.35)]">
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">{module.code}</p>
+                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">{module.code}{module.specialProgram ? (english ? " · Special Program" : " · Program Khusus") : ""}</p>
                       <h3 className="mt-2 text-xl font-bold text-slate-950">{module.name}</h3>
                     </div>
                     <BookOpen size={18} className="shrink-0 text-[#0B2C6B]/25" />
@@ -128,6 +131,8 @@ export default async function PublicCatalogPage({ searchParams }: { searchParams
                       <DetailList title={english ? "Learning objectives" : "Tujuan pembelajaran"} items={objectives} />
                       <DetailList title={english ? "Content overview" : "Cakupan konten"} items={module.contentOutline || []} />
                       <DetailList title={english ? "Outputs and deliverables" : "Hasil yang diperoleh"} items={outputs} />
+                      <DetailList title={english ? "Core competencies" : "Kompetensi inti"} items={module.coreCompetencies ?? []} />
+                      <DetailList title={english ? "Supporting competencies" : "Kompetensi pendukung"} items={module.secondaryCompetencies ?? []} />
                       <div className="grid gap-4 border-t border-slate-100 pt-5 text-sm sm:grid-cols-2">{facts.filter(([, value]) => value).map(([label, value]) => <p key={label}><span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{label}</span><span className="mt-1 block text-slate-600">{value}</span></p>)}</div>
                       {module.notes && <p className="border-t border-slate-100 pt-5 text-xs leading-6 text-slate-500"><strong>{english ? "Notes" : "Catatan"}: </strong>{module.notes}</p>}
                     </div>

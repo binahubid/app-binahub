@@ -28,7 +28,7 @@ describe("read-only competency dictionary", () => {
     render(<CompetencyDictionaryView data={data} />);
     expect(screen.getByText("Belum diaktifkan")).toBeInTheDocument();
     expect(screen.getAllByText("Menunggu definisi CEO")).toHaveLength(3); // filter + two badges
-    expect(screen.getByText(/Keduanya bukan bobot skor/)).toBeInTheDocument();
+    expect(screen.getByText(/Kompetensi inti menjadi sasaran utama/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /simpan|aktifkan|bayar/i })).not.toBeInTheDocument();
   });
   it("searches official competency names, English solution titles, and SS codes", () => {

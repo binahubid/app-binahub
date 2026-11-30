@@ -9,6 +9,7 @@ type Competency = {
   code: string;
   name: string;
   definition: string | null;
+  cluster_name?: string | null;
   behavioral_indicators: string[];
   kpi_source_version: string | null;
   content_status: "awaiting_ceo" | "draft" | "approved";
@@ -89,6 +90,7 @@ export function CompetencyDictionary() {
 }
 
 export function CompetencyDictionaryView({ data }: { data: Dictionary }) {
+  const current = data.framework.id === "signature-2026-competency-v5-1-pilot";
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const linksByCode = useMemo(() => {
@@ -103,7 +105,7 @@ export function CompetencyDictionaryView({ data }: { data: Dictionary }) {
   const query = search.trim().toLocaleLowerCase("id-ID");
   const visible = data.competencies.filter(competency => {
     const links = linksByCode.get(competency.code) || [];
-    const searchable = [competency.name, competency.code, ...links.map(link =>
+    const searchable = [competency.name, competency.code, competency.cluster_name, ...links.map(link =>
       `${link.catalog_modules?.module_code || ""} ${link.source_solution_title}`)].join(" ").toLocaleLowerCase("id-ID");
     return searchable.includes(query) && (status === "all" || competency.content_status === status);
   });
@@ -122,8 +124,12 @@ export function CompetencyDictionaryView({ data }: { data: Dictionary }) {
         <div><dt className="text-xs text-slate-500">Solusi terhubung</dt><dd className="mt-1 text-2xl font-semibold text-slate-950">{solutionCount}</dd></div>
         <div className="col-span-2 sm:col-span-1"><dt className="text-xs text-slate-500">Penggunaan pada diagnosis</dt><dd className="mt-2 text-sm font-semibold text-amber-800">{data.individualIntegration?.available?'Individu: 3 Area tersedia':'Belum diaktifkan'}</dd></div>
       </dl>
-      <p className="mt-5 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">Nama dan hubungan program sudah tersedia. Definisi, indikator perilaku, soal, serta cara penilaian menunggu dokumen CEO. Core berarti kompetensi utama yang ditargetkan; Secondary berarti kompetensi pendukung. Keduanya bukan bobot skor.</p>
-      {data.individualIntegration?.available&&<p className="mt-3 text-sm leading-6 text-blue-900">Personal Effectiveness sudah memakai instrumen individu CEO untuk {data.individualIntegration.freeAreas.join(', ')}. Ini tidak berarti seluruh 26 kompetensi atau diagnosis organisasi sudah diperbarui. <Link href="/admin/assessments/individual" className="font-semibold underline">Buka hasil & evaluasi individu</Link></p>}
+      <p className="mt-5 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">
+        {current
+          ? "Dictionary V5.1 (Pilot) mencakup empat klaster, definisi, dan perilaku yang dapat diamati. Kompetensi inti ditargetkan langsung oleh sasaran belajar program. Kompetensi pendukung diperkuat melalui materi, sasaran, atau hasil program."
+          : "Nama dan hubungan program tersedia dari kerangka sebelumnya. Kompetensi inti menjadi sasaran utama program dan kompetensi pendukung memperkuatnya."}
+      </p>
+      {data.individualIntegration?.available&&<p className="mt-3 text-sm leading-6 text-blue-900">Personal Effectiveness sudah memakai instrumen individu CEO untuk {data.individualIntegration.freeAreas.join(', ')}. Skor dan laporan peserta mengikuti versi instrumen yang mereka isi. <Link href="/admin/assessments/individual" className="font-semibold underline">Buka hasil & evaluasi individu</Link></p>}
     </section>
 
     <section aria-label="Daftar kompetensi" className="space-y-4">
@@ -144,7 +150,7 @@ export function CompetencyDictionaryView({ data }: { data: Dictionary }) {
         <div className="grid items-start gap-4 lg:grid-cols-2">{visible.map(competency => {
           const links = linksByCode.get(competency.code) || [];
           return <article key={competency.code} className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="font-mono text-slate-400">{competency.code}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="text-slate-600">{competency.code}{competency.cluster_name ? " · " + competency.cluster_name : ""}</span>
               <span className="rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-600">{contentLabels[competency.content_status]}</span>
             </div>
             <h3 className="mt-3 text-base font-semibold text-slate-950">{competency.name}</h3>

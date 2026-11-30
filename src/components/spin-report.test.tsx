@@ -19,7 +19,7 @@ describe('consulting report dashboard',()=>{
   expect(screen.getByRole('heading',{name:'Arah pengembangan, dalam satu pandangan'})).toBeInTheDocument();
   expect(screen.getByText('Meeting Leadership')).toBeInTheDocument();
   expect(screen.getByText(/Rp\s*25\.000\.000/)).toBeInTheDocument();
-  expect(screen.getByText(/bukan skor atau hasil pengukuran/)).toBeInTheDocument();
+  expect(screen.getByText(/menggambarkan fokus pengembangan program/)).toBeInTheDocument();
   expect(screen.getByText('Lihat materi dan komponen program').tagName).toBe('SUMMARY');
  });
  it('displays verified catalog options for review without suggesting a definite offer or price',()=>{

@@ -8,6 +8,7 @@ import { InboundCampaignsPanel } from './inbound-campaigns-panel';
 import { CampaignArchivePanel } from './campaign-archive-panel';
 import { ControlledOutboundPanel } from "./controlled-outbound-panel";
 import { OutboundEmailPanel } from "./outbound-email-panel";
+import { OutboundComparisonPanel } from "./outbound-comparison-panel";
 import { prospectsFromCsv, validateImportedProspects } from "../_lib/prospect-import";
 export { parseCsvRows, prospectsFromCsv } from "../_lib/prospect-import";
 
@@ -245,6 +246,7 @@ export function AcquisitionControlPanel({ onAction, initialView = "overview", em
     {view === "outbound" && <div className="space-y-5">
       <OutboundEmailPanel onAction={onAction} onRefresh={refreshCampaigns} sources={sources} campaigns={campaigns} batches={batches} onUnsavedChange={reportDirty}
         onSetup={() => setView("governance")} />
+      <OutboundComparisonPanel campaigns={campaigns} onAction={onAction} />
       <details className="rounded-2xl border border-slate-200 bg-white p-5"><summary className="cursor-pointer text-sm font-semibold text-slate-600">Pencarian prospek & uji tautan lanjutan</summary><div className="mt-5 space-y-5"><LeadAgentPanel onAction={onAction} onOpenBatch={() => setView("governance")} /><ControlledOutboundPanel onAction={onAction} /></div></details>
     </div>}
 

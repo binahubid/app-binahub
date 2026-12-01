@@ -13,7 +13,8 @@ type Source = { id: string; name: string; channel: string; status: string; activ
 type Batch = { id: string; campaign_id: string | null; import_key: string; status: string; total_rows?: number; valid_rows: number; invalid_rows: number; duplicate_rows: number; suppressed_rows: number };
 type Target = { id: string; batch_id: string; name: string; email: string; company: string | null; blockedReason: string | null; deliveryStatus: string | null; validation_status: string };
 type Delivery = { id: string; name: string; email: string; kind: string; status: string; error_message: string | null; created_at: string };
-export type OutboundEmailResponse = { ready: boolean; blockers: string[]; setupBlockers?: string[]; settings?: OutboundSettings; myEmail: string; mode: string; testSent: boolean; templateVersion: string | null; preview: { subject: string; previewHtml: string } | null; prospects: Target[]; deliveries: Delivery[] };
+type CampaignMessage = { subject: string; body: string; version: string | null };
+export type OutboundEmailResponse = { ready: boolean; blockers: string[]; setupBlockers?: string[]; settings?: OutboundSettings; myEmail: string; mode: string; testSent: boolean; templateVersion: string | null; templateHash?: string | null; manualMessage?: CampaignMessage | null; sender?: string; preview: { subject: string; previewHtml: string } | null; prospects: Target[]; deliveries: Delivery[] };
 type Tab = "targets" | "message" | "review" | "activity";
 const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#0B2C6B] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#071B3D] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500";
 const secondary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
@@ -46,7 +47,8 @@ function OutboundCampaignWorkflow({ campaign, source, batches, locale, onAction,
   const [step, setStep] = useState<Tab>('targets');
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const stepNav = useRef<HTMLElement>(null);
-  const goTo = (next: Tab) => { setStep(next); requestAnimationFrame(() => {
+  const [editor, setEditor] = useState<CampaignMessage | null>(null);
+  const goTo = (next: Tab) => { if (editor) return; setStep(next); requestAnimationFrame(() => {
     stepHeading.current?.focus({ preventScroll: true });
     if ((stepNav.current?.getBoundingClientRect().top ?? 0) < 0) stepNav.current?.scrollIntoView?.({ block: 'start', behavior: 'auto' });
   }); };
@@ -77,8 +79,9 @@ function OutboundCampaignWorkflow({ campaign, source, batches, locale, onAction,
   const uploadSequence = useRef(0);
   const loadAbort = useRef<AbortController | null>(null);
   const loadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const dirty = Boolean(selected.length || importOpen && (importText.trim() || importRows.length) || busy || settingsOpen);
-  useEffect(() => { onBusyChange(busy); return () => onBusyChange(false); }, [busy, onBusyChange]);
+  const dirty = Boolean(selected.length || importOpen && (importText.trim() || importRows.length) || busy || settingsOpen || editor);
+  const workflowLocked = busy || Boolean(editor);
+  useEffect(() => { onBusyChange(workflowLocked); return () => onBusyChange(false); }, [workflowLocked, onBusyChange]);
   useEffect(() => { onUnsavedChange(dirty); return () => onUnsavedChange(false); }, [dirty, onUnsavedChange]);
   useEffect(() => {
     if (!dirty) return;
@@ -152,14 +155,24 @@ function OutboundCampaignWorkflow({ campaign, source, batches, locale, onAction,
         setNotice("Daftar target disetujui. Belum ada email yang dikirim.");
         await refreshAfterSave();
       } else {
-        const result = await onAction("/api/admin/acquisition/email", { method: "POST", body: JSON.stringify({ action: confirm.kind, campaignId: campaign.id, locale, requestKey: confirm.requestKey, prospectIds: confirm.ids, settingsVersion: data?.settings?.version, activateForSelection: !data?.settings?.enabled, confirmation: confirm.kind === "test" ? "SEND_TEST_TO_MY_EMAIL" : "SEND_SELECTED_RECIPIENTS" }) }) as { message: string };
+        const result = await onAction("/api/admin/acquisition/email", { method: "POST", body: JSON.stringify({ action: confirm.kind, campaignId: campaign.id, locale, requestKey: confirm.requestKey, prospectIds: confirm.ids, templateHash: data?.templateHash || undefined, settingsVersion: data?.settings?.version, activateForSelection: !data?.settings?.enabled, confirmation: confirm.kind === "test" ? "SEND_TEST_TO_MY_EMAIL" : "SEND_SELECTED_RECIPIENTS" }) }) as { message: string };
         setNotice(result.message); if (confirm.kind === "send") setSelected([]); goTo("activity"); await load();
       }
     });
   };
 
+  const saveMessage = (message: Omit<CampaignMessage, "version"> | null) => mutate(async () => {
+    const result = await onAction("/api/admin/acquisition/email", {
+      method: "PUT",
+      body: JSON.stringify({ campaignId: campaign.id, locale, expectedVersion: editor?.version ?? null, message }),
+    }) as { message: string };
+    setEditor(null);
+    setNotice(result.message);
+    await load();
+  });
+
   const fresh = dataUrl === url && !readError;
-  const canSend = Boolean(fresh && !loading && data?.settings && data.preview && !data.setupBlockers?.length && (data.ready || !data.settings.enabled && (data.settings.version === 0 || data.settings.recipientMode === "approved_list" || data.settings.allowedEmails.length)));
+  const canSend = Boolean(!editor && fresh && !loading && data?.settings && data.preview && !data.setupBlockers?.length && (data.ready || !data.settings.enabled && (data.settings.version === 0 || data.settings.recipientMode === "approved_list" || data.settings.allowedEmails.length)));
   return <div aria-busy={busy}>
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-3 text-xs text-slate-500 sm:px-6"><span>Sumber: <strong className="font-medium text-slate-700">{source.name}</strong> · {campaign.status === "active" ? "Kampanye aktif" : campaign.status === "approved" ? "Kampanye disetujui" : "Kampanye belum disetujui"}</span><button className="inline-flex min-h-8 items-center gap-2 font-medium text-[#0B2C6B] disabled:opacity-50" disabled={loading || busy} onClick={() => { setError(""); void load(); }}><RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Perbarui</button></div>
     <div className="px-5 pt-5 sm:px-6">
@@ -185,7 +198,37 @@ function OutboundCampaignWorkflow({ campaign, source, batches, locale, onAction,
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><p className="text-xs leading-5 text-slate-600">{selected.length ? `${selected.length} penerima siap Anda tinjau.` : 'Pilih minimal satu penerima untuk melanjutkan.'} Daftar memuat hingga 500 target terbaru.</p><button type="button" className={primary} disabled={!selected.length || busy || loading} onClick={() => goTo("message")}>Lanjut ke email <ArrowRight size={15} aria-hidden="true" /></button></div>
     </section>
     <section hidden={step !== 'message'} id="outbound-message" aria-label="Email dan pengiriman" className="min-w-0 space-y-5 p-5 sm:p-6">
-      <div className="min-w-0"><h3 className="text-base font-semibold text-slate-900">Periksa email sebelum dikirim</h3><p className="mt-2 text-xs leading-5 text-slate-500">Nama dan perusahaan akan disesuaikan per penerima. Tombol diagnosis memakai tautan tracking unik.</p>{data?.preview ? <><div className="mt-4 rounded-t-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">Subjek: <strong className="font-semibold text-slate-900">{data.preview.subject}</strong></div><iframe title="Preview email kampanye" sandbox="" srcDoc={data.preview.previewHtml} className="h-[520px] w-full rounded-b-xl border border-t-0 border-slate-200 bg-white" /></> : <p className="mt-5 rounded-xl bg-slate-50 p-6 text-sm text-slate-500">Template yang disetujui belum tersedia untuk bahasa ini.</p>}</div>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div><h3 className="text-base font-semibold text-slate-900">Isi email kampanye</h3>
+            {data?.sender && <p className="mt-1 break-words text-xs text-slate-600">{data.sender}</p>}
+          </div>
+          {!editor && <button type="button" className={secondary} disabled={!fresh || loading || busy} onClick={() => {
+            setError("");
+            setEditor(data?.manualMessage || { subject: "", body: "", version: null });
+          }}>{data?.manualMessage ? "Edit email" : "Tulis email sendiri"}</button>}
+        </div>
+        {editor ? <form className="mt-4 space-y-4" onSubmit={event => {
+          event.preventDefault();
+          void saveMessage({ subject: editor.subject, body: editor.body }).catch(() => {});
+        }}>
+          <label className="block text-sm font-semibold text-slate-700">Subjek
+            <input required maxLength={180} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base font-normal" value={editor.subject} disabled={busy} onChange={event => setEditor({ ...editor, subject: event.target.value })} />
+          </label>
+          <label className="block text-sm font-semibold text-slate-700">Isi email
+            <textarea required rows={10} maxLength={4500} className="mt-2 w-full rounded-lg border border-slate-300 p-3 text-base font-normal" value={editor.body} disabled={busy} onChange={event => setEditor({ ...editor, body: event.target.value })} />
+          </label>
+          <p className="text-xs leading-5 text-slate-600">Gunakan <code>{"{{name}}"}</code> atau <code>{"{{company}}"}</code> untuk personalisasi. Tambahkan <code>{"{{assessment_url}}"}</code> di isi email jika ingin menyertakan tautan diagnosis yang dapat dilacak.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className={primary} disabled={busy || !editor.subject.trim() || !editor.body.trim()}>Simpan & lihat pratinjau</button>
+            <button type="button" className={secondary} disabled={busy} onClick={() => { setEditor(null); setError(""); }}>Batal</button>
+            {editor.version && <button type="button" className={secondary} disabled={busy} onClick={() => void saveMessage(null).catch(() => {})}>Pakai templat bawaan</button>}
+          </div>
+        </form> : <>
+          <p className="mt-2 text-xs leading-5 text-slate-600">{data?.manualMessage ? "Email manual untuk kampanye dan bahasa ini." : "Templat bawaan untuk bahasa ini."}</p>
+          {data?.preview ? <><div className="mt-4 rounded-t-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">Subjek <strong className="font-semibold text-slate-900">{data.preview.subject}</strong></div><iframe title="Preview email kampanye" sandbox="" srcDoc={data.preview.previewHtml} className="h-[520px] w-full rounded-b-xl border border-t-0 border-slate-200 bg-white" /></> : <p className="mt-5 rounded-xl bg-slate-50 p-6 text-sm text-slate-500">Siapkan isi email untuk bahasa ini.</p>}
+        </>}
+      </div>
       <details className="border-t border-slate-200 py-4"><summary className="cursor-pointer text-sm font-semibold text-[#0B2C6B]">Kirim email uji ke saya · opsional</summary><p className="mt-3 break-all text-sm text-slate-700">{data?.myEmail || 'Email admin belum tersedia'}</p><p className="mt-2 text-xs leading-5 text-slate-600">Periksa tampilannya di inbox Anda sebelum menghubungi penerima. Uji tidak memilih atau mengirim ke daftar target.</p><button type="button" className={`${secondary} mt-3`} disabled={!canSend || busy || Boolean(pending)} onClick={() => { setError(''); setConfirm({ kind: 'test', requestKey: crypto.randomUUID(), ids: [] }); }}><Mail size={14} aria-hidden="true" /> Kirim email uji</button>{data?.testSent && <p className="mt-3 text-xs text-emerald-800">Email uji diterima penyedia email. Silakan cek inbox.</p>}</details>
       <div className="flex flex-wrap justify-between gap-3 border-t border-slate-200 pt-4"><button type="button" className={secondary} disabled={busy} onClick={() => goTo('targets')}><ArrowLeft size={14} aria-hidden="true" /> Kembali ke penerima</button><button type="button" className={primary} disabled={!canSend || !selected.length || busy} onClick={() => goTo('review')}>Lanjut ke tinjauan <ArrowRight size={14} aria-hidden="true" /></button></div>
     </section>

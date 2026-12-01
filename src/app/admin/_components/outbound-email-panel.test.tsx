@@ -14,6 +14,23 @@ beforeEach(() => { action.mockReset(); action.mockImplementation(async (_url, in
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 const go = (name: string) => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}$`) }));
 describe("guided outbound workspace", () => {
+  it("saves a manually written email for this campaign and locale without sending", async () => {
+    renderPanel();
+    await screen.findByRole("checkbox", { name: "Pilih rina@example.com" });
+    go("Email");
+    go("Tulis email sendiri");
+    fireEvent.change(screen.getByLabelText("Subjek"), { target: { value: "Undangan diskusi" } });
+    fireEvent.change(screen.getByLabelText("Isi email"), { target: { value: "Halo {{name}},\nmari berdiskusi." } });
+    expect(screen.getByRole("button", { name: "Lanjut ke tinjauan" })).toBeDisabled();
+    go("Simpan & lihat pratinjau");
+    await waitFor(() => expect(action.mock.calls.filter(([, init]) => init?.method)).toHaveLength(1));
+    const [, init] = action.mock.calls.find(([, options]) => options?.method)!;
+    expect(init?.method).toBe("PUT");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      campaignId: campaign.id, locale: "id", expectedVersion: null,
+      message: { subject: "Undangan diskusi", body: "Halo {{name}},\nmari berdiskusi." },
+    });
+  });
   it('preserves recipients across steps and language changes, without sending on navigation', async () => {
     renderPanel(); await screen.findByRole('checkbox', { name: 'Pilih rina@example.com' });
     expect(screen.getByRole('button', { name: 'Lanjut ke email' })).toBeDisabled();

@@ -10,7 +10,6 @@ const copy = {
     apply: "Gunakan kode",
     checking: "Memeriksa kode…",
     recorded: "Referral tercatat",
-    share: "Izinkan Associate yang merujuk Anda melihat nama dan email untuk menghubungi Anda (opsional).",
     invalid: "Kode ini belum bisa digunakan. Periksa kembali atau lanjutkan pengisian.",
     unavailable: "Kode belum dapat diperiksa. Coba lagi atau lanjutkan pengisian.",
     meeting: "Jadwalkan konsultasi",
@@ -20,16 +19,14 @@ const copy = {
     apply: "Apply code",
     checking: "Checking code…",
     recorded: "Referral recorded",
-    share: "Allow the associate who referred you to see your name and email and contact you (optional).",
     invalid: "This code is unavailable. Check the code or continue with the form.",
     unavailable: "We could not check the code. Try again or continue with the form.",
     meeting: "Schedule a consultation",
   },
 };
 
-export function ReferralField({ locale = "id", consentCode, onConsent, disabled, booking }: {
+export function ReferralField({ locale = "id", onConsent, disabled, booking }: {
   locale?: "id" | "en";
-  consentCode?: string;
   onConsent: (code: string | undefined) => void;
   disabled?: boolean;
   booking?: boolean;
@@ -47,10 +44,11 @@ export function ReferralField({ locale = "id", consentCode, onConsent, disabled,
     void getReferral().then(({ data }) => {
       if (!alive || !data) return;
       if (data.context) setContext(data.context);
+      onConsent(data.context?.code);
       setBookingAvailable(data.bookingAvailable);
     });
     return () => { alive = false; };
-  }, []);
+  }, [onConsent]);
 
   async function apply() {
     if (busy || disabled || context || !code.trim()) return;
@@ -59,6 +57,7 @@ export function ReferralField({ locale = "id", consentCode, onConsent, disabled,
     const result = await applyReferral(code, "manual");
     if (result.data) {
       setContext(result.data.context);
+      onConsent(result.data.context?.code);
       setBookingAvailable(result.data.bookingAvailable);
     } else {
       setError(result.error);
@@ -85,11 +84,7 @@ export function ReferralField({ locale = "id", consentCode, onConsent, disabled,
           {busy ? t.checking : t.apply}
         </button>}
       </div>
-      {context ? <label className="flex items-start gap-2.5 leading-relaxed">
-        <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#0B2C6B]" disabled={disabled}
-          checked={consentCode === context.code} onChange={(e) => onConsent(e.target.checked ? context.code : undefined)} />
-        <span>{t.share}</span>
-      </label> : error && <p id={id + "-error"} role="alert" className="text-red-800">{t[error]}</p>}
+      {!context && error && <p id={id + "-error"} role="alert" className="text-red-800">{t[error]}</p>}
       {booking && bookingAvailable && !disabled && <a href={referralBookingHref()}
         className="inline-flex min-h-9 items-center gap-1.5 font-semibold text-[#0B2C6B] hover:underline">
         {t.meeting}<ArrowUpRight size={15} aria-hidden="true" />

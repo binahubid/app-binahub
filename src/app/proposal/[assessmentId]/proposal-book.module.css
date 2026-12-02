@@ -22,3 +22,12 @@
 @media (prefers-reduced-motion: reduce) {
   .sheet { transition: none !important; }
 }
+
+.coverTitle {
+  margin: auto 0;
+  padding: clamp(1rem, 4vw, 2.25rem);
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgb(7 26 56 / 95%), rgb(7 26 56 / 78%)),
+    url("/brand/proposal-cover-diagonal.jpg") center 46% / cover no-repeat;
+  background-color: #0b2c6b;
+}

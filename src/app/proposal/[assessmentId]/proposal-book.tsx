@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowDownToLine, ArrowLeft, ArrowRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -124,6 +125,11 @@ function Folio({ label, number, total }: { label: string; number: number; total:
   </div>;
 }
 
+function ProposalBrand({ className = "" }: { className?: string }) {
+  return <Image src="/brand/binahub-wordmark-tagline.png" alt="BinaHub" width={158} height={53}
+    className={"h-auto w-[138px] sm:w-[158px] " + className} />;
+}
+
 function PageHeading({ number, title }: { number: string; title: string }) {
   return <div className="mb-8"><span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#A37637]">{number}</span><h2 className="mt-3 max-w-[30rem] font-serif text-[clamp(1.8rem,4vw,2.65rem)] leading-[1.17] text-[#172941]">{title}</h2><div className="mt-6 h-px w-12 bg-[#B78B4D]" /></div>;
 }
@@ -170,8 +176,12 @@ export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downlo
 
   const content = [
     <div key="cover" className="flex h-full flex-col">
-      <div className="flex items-start justify-between gap-4"><p className="font-semibold tracking-[-0.04em] text-[#173560]">Bina<span className="text-[#B78742]">Hub</span></p><span className="text-right text-[10px] font-semibold uppercase tracking-[0.16em] text-[#87909A]">Signature Solutions</span></div>
-      <div className="my-auto py-12"><p className="text-[10px] font-bold uppercase tracking-[0.27em] text-[#A37637]">{t.confidential}</p><h1 className="mt-8 max-w-[32rem] font-serif text-[clamp(2.6rem,7vw,4.3rem)] leading-[1.08] tracking-[-0.04em] text-[#172941]">{title}</h1><div className="mt-8 h-0.5 w-16 bg-[#B78742]" /><p className="mt-9 max-w-[30rem] text-lg leading-8 text-[#556477]">{proposal.proposedProgram || "BinaHub Signature Solutions"}</p></div>
+      <div className="flex items-start justify-between gap-4"><ProposalBrand /><span className="text-right text-[10px] font-semibold uppercase tracking-[0.16em] text-[#87909A]">Signature Solutions</span></div>
+      <div className={styles.coverTitle}>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#ffda92]">{t.confidential}</p>
+        <h1 className="mt-4 max-w-[30rem] text-balance font-serif text-[clamp(1.85rem,6vw,3.8rem)] leading-[1.08] tracking-[-0.035em] text-white">{title}</h1>
+        <p className="mt-5 max-w-[29rem] text-sm leading-6 text-[#eaf2ff] sm:text-lg">{proposal.proposedProgram || "BinaHub Signature Solutions"}</p>
+      </div>
       <div className="space-y-3 border-t border-[#DDDAD2] pt-6 text-sm"><div className="flex justify-between gap-5"><span className="text-[#7B8794]">{t.preparedFor}</span><strong className="text-right font-medium text-[#172941]">{view.company}</strong></div><div className="flex justify-between gap-5"><span className="text-[#7B8794]">{t.issued}</span><span className="text-right text-[#172941]">{date}</span></div></div>
     </div>,
     <div key="context" className="flex min-h-full flex-col"><PageHeading number={pageNumber(1)} title={t.summary} /><p className="max-w-[37rem] font-serif text-[clamp(1.1rem,2vw,1.45rem)] leading-[1.6] text-[#27384A]">{proposal.opening || t.about}</p>{view.challenge && <div className="mt-10 border-l-2 border-[#B78742] bg-[#F7F5F0] px-5 py-5"><p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#8E6B3C]">{t.context}</p><p className="mt-3 text-sm leading-7 text-[#4A5869]">{view.challenge}</p></div>}<Folio label={pages[1]} number={2} total={pages.length} /></div>,
@@ -205,12 +215,12 @@ export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downlo
     ...(discussion ? [] : [
       <div key="investment" className="flex min-h-full flex-col"><PageHeading number={pageNumber(4)} title={t.investment} /><div className="border-y border-[#DCD9D1] py-6"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{(proposal.documentKind === "preliminary" || solutions.some(solution => solution.estimateIdr != null)) ? t.estimate : t.commercial}</p><p className="mt-5 font-serif text-[clamp(1.5rem,3.5vw,2.2rem)] leading-snug text-[#172941]">{proposal.investmentNote || (proposal.commercialSnapshot?.totalBeforeTax != null ? new Intl.NumberFormat(view.locale === "en" ? "en-US" : "id-ID", { style: "currency", currency: proposal.commercialSnapshot.currency || "IDR", maximumFractionDigits: 0 }).format(proposal.commercialSnapshot.totalBeforeTax) : t.note)}</p></div>{(proposal.commercialSnapshot?.items || []).length > 0 && <div className="mt-8 space-y-3">{proposal.commercialSnapshot?.items.map((item, index) => <div key={`${item.name}-${index}`} className="flex justify-between gap-4 border-b border-[#EEEAE3] pb-3 text-sm"><span className="text-[#334357]">{item.name}</span><span className="shrink-0 text-[#78818A]">× {item.quantity}</span></div>)}</div>}<p className="mt-8 text-xs leading-6 text-[#78818A]">{isStandard ? t.standardNote : t.note}</p>{proposal.commercialSnapshot?.validityDays && <p className="mt-3 text-xs text-[#78818A]">{t.validity} {proposal.commercialSnapshot.validityDays} {t.days}.</p>}<Folio label={pages[4]} number={5} total={pages.length} /></div>,
     ]),
-    <div key="next" className="flex min-h-full flex-col"><PageHeading number={pageNumber(lastPage)} title={t.next} /><p className="max-w-[35rem] font-serif text-[clamp(1.15rem,2.5vw,1.65rem)] leading-[1.55] text-[#27384A]">{proposal.nextStep || t.nextBody}</p>{discussion && <a href={discussion} className="mt-5 inline-flex min-h-11 items-center gap-2 font-semibold text-[#173560]" referrerPolicy="no-referrer">{t.discussWithBinaHub}<ArrowRight size={16} aria-hidden="true" /></a>}<div className="mt-12 border-t border-[#DCD9D1] pt-7"><p className="text-sm leading-7 text-[#556477]">{t.about}</p><p className="mt-9 text-sm font-semibold text-[#173560]">Bina<span className="text-[#B78742]">Hub</span></p><p className="mt-1 text-xs text-[#78818A]">People. Learning. Elevated.<br />PT Binahub Solusi Transformasi</p></div><Folio label={pages[lastPage]} number={pages.length} total={pages.length} /></div>,
+    <div key="next" className="flex min-h-full flex-col"><PageHeading number={pageNumber(lastPage)} title={t.next} /><p className="max-w-[35rem] font-serif text-[clamp(1.15rem,2.5vw,1.65rem)] leading-[1.55] text-[#27384A]">{proposal.nextStep || t.nextBody}</p>{discussion && <a href={discussion} className="mt-5 inline-flex min-h-11 items-center gap-2 font-semibold text-[#173560]" referrerPolicy="no-referrer">{t.discussWithBinaHub}<ArrowRight size={16} aria-hidden="true" /></a>}<div className="mt-12 border-t border-[#DCD9D1] pt-7"><p className="text-sm leading-7 text-[#556477]">{t.about}</p><ProposalBrand className="mt-8" /><p className="mt-1 text-xs text-[#78818A]">PT Binahub Solusi Transformasi</p></div><Folio label={pages[lastPage]} number={pages.length} total={pages.length} /></div>,
   ];
 
   return <main className={`${styles.stage} min-h-screen px-4 pb-7 pt-5 text-[#172941] sm:px-8 sm:pt-7`}>
     <div className="mx-auto max-w-[1040px]">
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-[#D7D6D0] pb-4"><div><p className="text-lg font-semibold tracking-[-0.04em]">Bina<span className="text-[#A37637]">Hub</span></p><p className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.15em] text-[#78818A]">{t.confidential}</p></div><a href={downloadUrl} download referrerPolicy="no-referrer" className="inline-flex min-h-10 items-center gap-2 border border-[#AEB6BF] bg-white px-4 text-xs font-semibold text-[#173560] transition-colors hover:bg-[#E8ECF0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#173560]"><ArrowDownToLine size={15} />{t.download}</a></header>
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-[#D7D6D0] pb-4"><div><ProposalBrand /><p className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.15em] text-[#78818A]">{t.confidential}</p></div><a href={downloadUrl} download referrerPolicy="no-referrer" className="inline-flex min-h-10 items-center gap-2 border border-[#AEB6BF] bg-white px-4 text-xs font-semibold text-[#173560] transition-colors hover:bg-[#E8ECF0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#173560]"><ArrowDownToLine size={15} />{t.download}</a></header>
       <div className="mb-3 flex items-center justify-between gap-4 text-[11px] font-medium text-[#6B7683]"><span>{pages[page]} · {page + 1} / {pages.length}</span><span className="hidden sm:inline">{t.keyboard}</span></div>
       <div className={`${styles.book} relative mx-auto h-[min(76vh,850px)] min-h-[550px] max-w-[760px] sm:min-h-[610px]`} onTouchStart={(event) => { touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }} onTouchEnd={(event) => { const start = touchStart.current; touchStart.current = null; if (!start) return; const dx = event.changedTouches[0].clientX - start.x; const dy = event.changedTouches[0].clientY - start.y; if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.3) changePage(page + (dx < 0 ? 1 : -1)); }}>
         <AnimatePresence mode="wait" initial={false}>

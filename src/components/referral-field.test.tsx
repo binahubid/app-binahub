@@ -29,7 +29,7 @@ describe('Referral input', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Referral tercatat');
     expect(input).toHaveValue(context.code);
     expect(input).toHaveAttribute('readonly');
-    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
   it('shows the captured link code as read-only and uses the English optional label', async () => {
@@ -40,7 +40,7 @@ describe('Referral input', () => {
     await waitFor(() => expect(input).toHaveAttribute('readonly'));
     expect(input).toHaveValue(context.code);
     expect(screen.getByRole('link', { name: 'Schedule a consultation' })).toBeVisible();
-    fireEvent.click(screen.getByRole('checkbox'));
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(onConsent).toHaveBeenCalledWith(context.code);
     expect(mocks.applyReferral).not.toHaveBeenCalled();
   });

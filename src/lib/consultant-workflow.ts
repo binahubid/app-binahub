@@ -7,6 +7,7 @@ export const workSections = {
   meeting: "Kebutuhan & meeting",
   proposal: "Proposal",
   followup: "Tindak lanjut",
+  handoff: "Serah terima",
 } as const;
 export type WorkSection = keyof typeof workSections;
 const sectionIds = Object.keys(workSections) as WorkSection[];
@@ -14,7 +15,8 @@ export const workTargets = {
   meeting: ["checklist"],
   proposal: ["draft", "review"],
   followup: ["tasks", "email", "delivery", "activity"],
-  summary: ["contact", "schedule", "handoff", "assignment"],
+  summary: ["contact", "schedule", "assignment"],
+  handoff: ["handoff"],
 } as const;
 export type WorkTarget = (typeof workTargets)[WorkSection][number];
 export type WorkDestination = { section: WorkSection; target?: WorkTarget; proposalId?: string };
@@ -24,8 +26,9 @@ export const isRecordId = (value: string | null | undefined): value is string =>
 
 export function readWorkDestination(params: Pick<URLSearchParams, "get">): WorkDestination {
   const value = params.get("step");
-  const section = sectionIds.includes(value as WorkSection) ? value as WorkSection : "summary";
+  const requestedSection = sectionIds.includes(value as WorkSection) ? value as WorkSection : "summary";
   const focus = params.get("focus");
+  const section = requestedSection === "summary" && focus === "handoff" ? "handoff" : requestedSection;
   const chosenProposal = params.get("proposal");
   return {
     section,
@@ -207,7 +210,7 @@ export function workAction(
     status: "Serah terima tercatat",
     description: "Kesepakatan sudah diserahkan ke admin untuk persiapan pelaksanaan.",
     label: "Lihat serah terima",
-    destination: { section: "summary", target: "handoff" },
+    destination: { section: "handoff", target: "handoff" },
   };
   if (!record.assigneeId && isAdmin) return {
     status: "Belum ada penanggung jawab",
@@ -232,7 +235,7 @@ export function workAction(
     status: "Program disepakati",
     description: sent ? "Catat arahan pelaksanaan untuk admin." : "Serah terima memerlukan proposal terbaru yang sudah dikirim. Periksa riwayat jika ada langkah yang belum tercatat.",
     label: sent ? "Siapkan serah terima" : "Periksa proposal",
-    destination: sent ? { section: "summary", target: "handoff" } : { section: "proposal", target: "review" },
+    destination: sent ? { section: "handoff", target: "handoff" } : { section: "proposal", target: "review" },
   };
   const nextMeeting = data.bookings.find((booking) => {
     const start = Date.parse(appointmentTime(booking) ?? "");

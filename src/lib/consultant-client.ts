@@ -24,7 +24,7 @@ export type ConsultantLead = {
   version: number;
   assignmentRevision: number;
   checklistStatus: string;
-  handoff: { note: string; requestedAt: string } | null;
+  handoff: { note: string; requestedAt: string; proposalId?: string } | null;
   updatedAt: string;
   nextAction: string | null;
   nextActionDueAt: string | null;

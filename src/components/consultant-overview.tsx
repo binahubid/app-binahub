@@ -12,6 +12,7 @@ import {
   Download,
   FileText,
   ListTodo,
+  Network,
   Play,
   RefreshCw,
 } from "lucide-react";
@@ -29,7 +30,7 @@ import { ConsultantDirectorySearch, ConsultantPending, ConsultantReads, agendaUr
 import { agendaPath, appointmentEnded, appointmentTime, bookingLabel, clientListPath, isOpenOpportunity, meetingHref, readDirectoryView, readOwner, readPage, safeWorkReturn, workUrl } from "@/lib/consultant-workflow";
 import { consultantTranslator } from "@/lib/consultant-locale";
 import { useConsultantLocale } from "@/components/consultant-language";
-import { ConsultantReferralPanel, type ConsultantReferralOverview } from "./consultant-referral-overview";
+import { type ConsultantReferralOverview } from "./consultant-referral-overview";
 import s from "./consultant.module.css";
 import tutorial from "./consultant-tutorials.module.css";
 const translateIndonesian = consultantTranslator("id");
@@ -181,10 +182,10 @@ export function ConsultantOverview() {
   const { t, locale } = useConsultantLocale();
   const personal = useConsultantData<ConsultantList>(consultantMyDirectoryUrl);
   const team = useConsultantData<ConsultantList>(consultantDirectoryUrl);
-  const [referralPage, setReferralPage] = useState(0);
-  const referrals = useConsultantData<ConsultantReferralOverview>(`/api/konsultan/referrals?page=${referralPage}`);
+  const referrals = useConsultantData<ConsultantReferralOverview>("/api/konsultan/referrals");
   const now = useConsultantClock();
   const own = personal.data;
+  const referralSummary = referrals.data?.connected ? referrals.data.totals : undefined;
   const task = own?.tasks.find((item) => item.status === "open");
   const upcoming = own?.bookings.find((item) => (item.leadId || item.lead_id) && ["confirmed", "rescheduled"].includes(item.status) &&
     Date.parse(item.endTime || item.end_time || "") >= now && Date.parse(appointmentTime(item) ?? "") <= now + 24 * 60 * 60 * 1000);
@@ -209,8 +210,8 @@ export function ConsultantOverview() {
     : { href: clientListPath + "?owner=all", label: "Lihat peluang tim" };
 
   return (
-    <>
-      <ConsultantHeading title={t("Beranda konsultan")} description={t("Mulai dari pekerjaan Anda dan pantau perkembangan tim.")}>
+    <div className={s.homeDashboard}>
+      <ConsultantHeading title={t("Beranda konsultan")} description={t("Lihat pekerjaan yang perlu didahulukan dan jadwal konsultasi Anda.")}>
         <button type="button" className={s.button} onClick={() => { personal.reload(); team.reload(); referrals.reload(); }}>
           <RefreshCw size={16} aria-hidden="true" />{t("Perbarui")}
         </button>
@@ -236,7 +237,7 @@ export function ConsultantOverview() {
           <div className={s.panelTitle}>
             <h2 id="home-appointments-title"><CalendarDays size={19} aria-hidden="true" />{t("Jadwal saya")}</h2>
             <Link className={s.sectionShortcut} href={agendaPath + "?kind=bookings"} aria-label={t("Lihat jadwal")} title={t("Lihat jadwal")}>
-              <ChevronRight size={20} aria-hidden="true" />
+              <ChevronRight size={18} aria-hidden="true" />
             </Link>
           </div>
           {personal.error ? <p className={s.muted}>{t("Jadwal belum dapat dimuat.")}</p>
@@ -245,17 +246,16 @@ export function ConsultantOverview() {
             : <p className={s.compactEmpty}>{t("Belum ada jadwal konsultasi untuk Anda.")}</p>}
         </section>
       </div>
-      <ConsultantReferralPanel data={referrals.data} error={referrals.error} retry={referrals.reload} onPage={setReferralPage} />
       <section className={s.teamOverview} aria-labelledby="team-overview-title">
         <div className={s.panelTitle}>
           <h2 id="team-overview-title">{t("Ringkasan tim")}</h2>
           <Link className={s.sectionShortcut} href={clientListPath + "?owner=all"} aria-label={t("Lihat semua peluang")} title={t("Lihat semua peluang")}>
-            <ChevronRight size={20} aria-hidden="true" />
+            <ChevronRight size={18} aria-hidden="true" />
           </Link>
         </div>
         {team.error ? <p role="alert" className={s.error}>{t(team.error)} <button className={s.button} onClick={team.reload}>{t("Coba lagi")}</button></p>
           : !team.data ? <ConsultantPending message="Memuat pekerjaan tim…" /> : (
-            <div className={s.stats}>
+            <div className={s.homeTeamStats}>
               <Link className={s.stat} href={clientListPath + "?owner=all&view=active"}><ChevronRight size={16} aria-hidden="true" /><strong>{team.data.summary.active}</strong><span>{t("Peluang terbuka")}</span></Link>
               <Link className={s.stat} href={agendaPath + "?owner=all#overdue"}><ChevronRight size={16} aria-hidden="true" /><strong>{team.data.summary.overdue}</strong><span>{t("Tugas lewat tenggat")}</span></Link>
               <div className={s.stat}><strong>{team.data.summary.proposals}</strong><span>{t("Draf proposal")}</span></div>
@@ -263,7 +263,16 @@ export function ConsultantOverview() {
             </div>
           )}
       </section>
-    </>
+      <section className={s.homeReferral} aria-labelledby="home-referral-title">
+        <div className={s.homeReferralIcon}><Network size={20} aria-hidden="true" /></div>
+        <div>
+          <h2 id="home-referral-title">{t("Referral saya")}</h2>
+          <p>{referralSummary ? t("{0} referral baru · {1} sedang ditangani", [referralSummary.incoming + referralSummary.verified, referralSummary.inProgress])
+            : t("Bagikan tautan dan pantau referral yang masuk.")}</p>
+        </div>
+        <Link className={s.homeActionLink} href="/konsultan/referrals">{t("Buka referral")} <ChevronRight size={16} aria-hidden="true" /></Link>
+      </section>
+    </div>
   );
 }
 

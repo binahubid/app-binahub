@@ -380,8 +380,10 @@ export function ConsultantWork({ id }: { id: string }) {
   const informational = (!canOperate && next.destination.target !== "assignment")
     || !!r.handoff || r.stage === "lost";
   const nextPriority = next.priority ?? (informational ? "neutral" : "default");
-  const eligibleHandoff = canOperate && r.stage !== "lost" && readyProposals.some((p) => p.status === "sent");
+  const sentProposal = readyProposals.find((p) => p.status === "sent");
   const handoff = r.handoff;
+  const eligibleHandoff = canOperate && r.stage !== "lost" && Boolean(sentProposal);
+  const handoffProposal = handoff ? data.proposals.find((p) => p.id === handoff.proposalId) : sentProposal;
 
   return (
     <>
@@ -415,8 +417,8 @@ export function ConsultantWork({ id }: { id: string }) {
           <button type="button" className={s.primary} disabled={dirty || busy} onClick={() => move(next.destination)}>
             {t(next.label)} <ArrowRight size={16} aria-hidden="true" />
           </button>
-          {canSend && eligibleHandoff && <button type="button" className={s.button} disabled={dirty || busy}
-            onClick={() => move({ section: "summary", target: "handoff" })}>{t("Klien sudah setuju?")}</button>}
+          {canSend && eligibleHandoff && !handoff && <button type="button" className={s.button} disabled={dirty || busy}
+            onClick={() => move({ section: "handoff", target: "handoff" })}>{t("Klien sudah setuju?")}</button>}
         </div>
       </section>
       <ConsultantContext record={r} />
@@ -612,53 +614,6 @@ export function ConsultantWork({ id }: { id: string }) {
               </form>
             </section>
           )}
-          <section className={s.panel} id="work-handoff" tabIndex={-1}>
-            <h2>{t("Serah terima ke admin")}</h2>
-            {handoff ? (
-              <>
-                <p className={s.muted}>{consultantDate(handoff.requestedAt)}</p>
-                <p className="mt-2 whitespace-pre-line">{handoff.note}</p>
-                {session.isAdmin && (
-                  <Link
-                    className={s.textlink}
-                    href={`/admin/clients?lead=${id}`}
-                  >{t("Lanjutkan ke Klien & Pelaksanaan")}</Link>
-                )}
-              </>
-            ) : (
-              <p className={s.muted}>{t("Tersedia setelah proposal dikirim dan klien menyepakati program.")}</p>
-            )}
-            {eligibleHandoff && !handoff && (
-                <form
-                  className={s.form}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const note = value(new FormData(e.currentTarget), "note");
-                    setConfirm({
-                      title: "Serahkan program ke admin?",
-                      description:
-                        "Peluang akan ditandai disepakati. Email yang masih terjadwal pada peluang ini akan dibatalkan.",
-                      label: "Serahkan ke admin",
-                      action: async () => {
-                        setConfirm(null);
-                        await run(
-                          () => save("handoff", { note }),
-                          "Serah terima tercatat.",
-                        );
-                      },
-                    });
-                  }}
-                >
-                  <div className={s.field}>
-                    <label htmlFor="handoff-note">{t("Kesepakatan klien dan arahan pelaksanaan")}</label>
-                    <textarea id="handoff-note" name="note" required maxLength={4000} rows={4} aria-describedby="handoff-hint"
-                      placeholder={t("Contoh: Klien menyetujui proposal revisi 2 untuk 32 peserta. Jadwal dan lokasi disepakati. Ibu Rina menjadi PIC. Admin perlu mengonfirmasi dokumen pemesanan.")} />
-                    <span id="handoff-hint" className={s.muted}>{t("Catat revisi yang disetujui, ruang lingkup, jadwal, PIC klien, dan hal yang masih perlu dikonfirmasi admin.")}</span>
-                  </div>
-                  <button className={s.primary} disabled={busy}>{t("Tinjau serah terima")}</button>
-                </form>
-              )}
-          </section>
         </>
       )}
       {section === "meeting" && (
@@ -1076,6 +1031,67 @@ export function ConsultantWork({ id }: { id: string }) {
             />
           </section>
         </>
+      )}
+      {section === "handoff" && (
+        <section className={s.panel} id="work-handoff" tabIndex={-1}>
+          <h2>{t("Serah terima ke admin")}</h2>
+          {handoff ? (
+            <>
+              <p className={s.muted}>{t("Diserahkan ke admin pada {0}", [consultantDate(handoff.requestedAt, locale)])}</p>
+              <p className="mt-2 whitespace-pre-line">{handoff.note}</p>
+            </>
+          ) : (
+            <p className={s.muted}>{t("Tersedia setelah proposal dikirim dan klien menyepakati program.")}</p>
+          )}
+          {handoffProposal && (
+            <div className={s.flowNotice}>
+              <h3>{t("Proposal terkirim")}</h3>
+              <ul className="my-2 list-disc space-y-1 pl-5">
+                {handoffProposal.snapshot.programs.map((program) => (
+                  <li key={program.code}>{program.code} · {program.name}</li>
+                ))}
+              </ul>
+              {handoffProposal.snapshot.total != null && (
+                <p>{t("Nilai proposal {0}", [consultantMoney(handoffProposal.snapshot.total)])}</p>
+              )}
+            </div>
+          )}
+          {handoff && session.isAdmin && (
+            <Link className={s.button} href={`/admin/clients?lead=${id}`}>
+              {t("Lanjutkan ke Klien & Pelaksanaan")} <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          )}
+          {eligibleHandoff && !handoff && (
+            <form
+              className={s.form}
+              onSubmit={(e) => {
+                e.preventDefault();
+                const note = value(new FormData(e.currentTarget), "note");
+                setConfirm({
+                  title: "Serahkan program ke admin?",
+                  description:
+                    "Peluang akan ditandai disepakati. Email yang masih terjadwal pada peluang ini akan dibatalkan.",
+                  label: "Serahkan ke admin",
+                  action: async () => {
+                    setConfirm(null);
+                    await run(
+                      () => save("handoff", { note }),
+                      "Serah terima tercatat.",
+                    );
+                  },
+                });
+              }}
+            >
+              <div className={s.field}>
+                <label htmlFor="handoff-note">{t("Kesepakatan klien dan arahan pelaksanaan")}</label>
+                <textarea id="handoff-note" name="note" required maxLength={4000} rows={4} aria-describedby="handoff-hint"
+                  placeholder={t("Contoh: Klien menyetujui proposal revisi 2 untuk 32 peserta. Jadwal dan lokasi disepakati. Ibu Rina menjadi PIC. Admin perlu mengonfirmasi dokumen pemesanan.")} />
+                <span id="handoff-hint" className={s.muted}>{t("Catat revisi yang disetujui, ruang lingkup, jadwal, PIC klien, dan hal yang masih perlu dikonfirmasi admin.")}</span>
+              </div>
+              <button className={s.primary} disabled={busy}>{t("Tinjau serah terima")}</button>
+            </form>
+          )}
+        </section>
       )}
       <ConfirmDialog
         open={!!confirm}

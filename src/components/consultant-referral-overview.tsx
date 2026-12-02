@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowUpRight, Network } from "lucide-react";
+import { ArrowUpRight, Copy, Link2, RefreshCw } from "lucide-react";
 import Link from "next/link";
-import { consultantDate } from "@/lib/consultant-client";
+import { useState } from "react";
+import { consultantDate, consultantRequest } from "@/lib/consultant-client";
 import { useConsultantLocale } from "./consultant-language";
-import { ConsultantPending } from "./consultant-data";
+import { ConsultantPending, useConsultantData } from "./consultant-data";
 import s from "./consultant.module.css";
 
 const stageLabels = {
@@ -16,9 +17,12 @@ const channelLabels = {
   individual_diagnosis: "Diagnosis individu", inquiry: "Inquiry", booking: "Konsultasi",
 } as const;
 
+type ReferralShare = { code: string; enabled: boolean };
+const endpoint = "/api/konsultan/referrals";
+
 export type ConsultantReferralOverview =
   | { connected: false }
-  | { connected: true; page: number; total: number; totals: { visits: number; incoming: number; verified: number; inProgress: number; successful: number; review: number };
+  | { connected: true; share?: ReferralShare | null; page: number; total: number; totals: { visits: number; incoming: number; verified: number; inProgress: number; successful: number; review: number };
       records: { id: string; leadId?: string; name: string | null; stage: keyof typeof stageLabels; channels: (keyof typeof channelLabels)[]; updatedAt: string }[] };
 
 export function ConsultantReferralPanel({ data, error, retry, onPage }: {
@@ -28,13 +32,13 @@ export function ConsultantReferralPanel({ data, error, retry, onPage }: {
   onPage: (page: number) => void;
 }) {
   const { t, locale } = useConsultantLocale();
-  if (data?.connected === false) return null;
+  if (data?.connected === false) return <p className={s.compactEmpty}>{t("Akun konsultan Anda perlu terhubung dengan AMS untuk mengakses referral.")}</p>;
   return <section className={s.panel} aria-labelledby="consultant-referral-title">
-    <div className={s.panelTitle}><h2 id="consultant-referral-title"><Network size={19} aria-hidden="true" />{t("Referral saya")}</h2></div>
+    <div className={s.panelTitle}><h2 id="consultant-referral-title">{t("Riwayat referral")}</h2></div>
     {error ? <div role="alert" className={s.error}><p>{t("Referral belum dapat dimuat.")}</p><button type="button" className={s.button} onClick={retry}>{t("Coba lagi")}</button></div>
       : !data ? <ConsultantPending message="Memuat data referral…" />
       : <>
-        <div className={s.stats}>
+        <div className={s.homeTeamStats}>
           <div className={s.stat}><strong>{data.totals.visits}</strong><span>{t("Kunjungan tautan")}</span></div>
           <div className={s.stat}><strong>{data.totals.incoming + data.totals.verified}</strong><span>{t("Referral baru")}</span></div>
           <div className={s.stat}><strong>{data.totals.inProgress}</strong><span>{t("Sedang ditangani")}</span></div>
@@ -60,4 +64,74 @@ export function ConsultantReferralPanel({ data, error, retry, onPage }: {
         </nav> : null}
       </>}
   </section>;
+}
+
+export function ConsultantReferrals() {
+  const { t } = useConsultantLocale();
+  const [page, setPage] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [setupBusy, setSetupBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
+  const { data, error, reload } = useConsultantData<ConsultantReferralOverview>(endpoint + "?share=1&page=" + page);
+  const shared = data?.connected ? data.share : undefined;
+  const link = shared?.enabled ? "https://binahub.id/?ref=" + shared.code : null;
+
+  async function setup() {
+    setSetupBusy(true);
+    setMessage("");
+    setFailed(false);
+    try {
+      const result = await consultantRequest<{ connected: boolean; share?: ReferralShare }>(endpoint, { action: "setup" });
+      setPaused(result.share?.enabled === false);
+      setFailed(!result.connected);
+      if (!result.connected) setMessage("Buka AMS untuk memeriksa status akun konsultan Anda.");
+      reload();
+    } catch {
+      setFailed(true);
+      setMessage("Tautan referral belum dapat disiapkan. Coba lagi.");
+    } finally {
+      setSetupBusy(false);
+    }
+  }
+
+  async function copyLink() {
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      setFailed(false);
+      setMessage("Tautan berhasil disalin.");
+    } catch {
+      setFailed(true);
+      setMessage("Salin tautan dari kolom di atas.");
+    }
+  }
+
+  return <div className={s.homeDashboard}>
+    <header className={s.heading}>
+      <div><h1>{t("Referral saya")}</h1><p>{t("Bagikan tautan Anda, lihat asal referral, dan lanjutkan peluang dari sini.")}</p></div>
+      <button type="button" className={s.button} onClick={() => { setPaused(false); setMessage(""); reload(); }}>
+        <RefreshCw size={16} aria-hidden="true" />{t("Perbarui")}
+      </button>
+    </header>
+    {data?.connected && <section className={s.referralShare} aria-labelledby="referral-share-title">
+      <div className={s.homeReferralIcon}><Link2 size={20} aria-hidden="true" /></div>
+      <div className={s.referralShareContent}>
+        <h2 id="referral-share-title">{t("Tautan referral Anda")}</h2>
+        {link ? <div className={s.referralShareActions}>
+          <input type="url" value={link} readOnly aria-label={t("Tautan referral Anda")}
+            onFocus={event => event.currentTarget.select()} />
+          <button type="button" className={s.primary} onClick={copyLink}><Copy size={16} aria-hidden="true" />{t("Salin tautan")}</button>
+        </div> : <>
+          <p className={s.muted}>{t(paused ? "Tautan referral Anda sedang dijeda. Hubungi admin untuk mengaktifkannya kembali."
+            : "Siapkan tautan pribadi untuk mengundang calon klien ke BinaHub.")}</p>
+          {!paused && <button type="button" className={s.button} onClick={setup} disabled={setupBusy}>
+            {t(setupBusy ? "Menyiapkan tautan…" : "Siapkan tautan")}
+          </button>}
+        </>}
+        {message && <p className={failed ? s.error : s.muted} role={failed ? "alert" : "status"}>{t(message)}</p>}
+      </div>
+    </section>}
+    <ConsultantReferralPanel data={data} error={error} retry={reload} onPage={setPage} />
+  </div>;
 }

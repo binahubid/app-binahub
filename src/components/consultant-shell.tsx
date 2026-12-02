@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useEffectEvent, useState, type MouseEvent } from "react";
 import {
   LayoutDashboard,
+  Network,
   BriefcaseBusiness,
   UsersRound,
   CalendarDays,
@@ -33,9 +34,10 @@ export function useConsultant() {
 }
 const nav = [
   { href: "/konsultan", label: "Beranda", icon: LayoutDashboard },
-  { href: "/konsultan/clients", label: "Klien & peluang", icon: UsersRound },
-  { href: "/konsultan/tasks", label: "Tugas & jadwal", icon: CalendarDays },
+  { href: "/konsultan/clients", label: "Klien & peluang", short: "Klien", icon: UsersRound },
+  { href: "/konsultan/tasks", label: "Tugas & jadwal", short: "Jadwal", icon: CalendarDays },
   { href: "/konsultan/prospects", label: "Penjualan", icon: BriefcaseBusiness },
+  { href: "/konsultan/referrals", label: "Referral", icon: Network },
   { href: "/konsultan/materials", label: "Materi", icon: BookOpen },
 ];
 const amsOrigin = "https://ams.binahub.id";
@@ -206,14 +208,12 @@ export function ConsultantShell({ children }: { children: React.ReactNode }) {
             />
           </Link>
           <p className={s.workspaceLabel}>{t("Ruang konsultan")}</p>
-          <a href={amsOrigin + "/dashboard"} className={s.textlink} onClick={goToAms}>
-            {returning ? t("Membuka AMS…") : t("Kembali ke AMS")}
-          </a>
           <nav aria-label={t("Portal konsultan")}>
             {nav.map((n) => (
               <Link
                 key={n.href}
                 href={n.href}
+                aria-label={t(n.label)}
                 prefetch
                 onMouseEnter={() => warmPage(n.href)}
                 onFocus={() => warmPage(n.href)}
@@ -225,11 +225,18 @@ export function ConsultantShell({ children }: { children: React.ReactNode }) {
                     : undefined
                 }
               >
-                <n.icon size={19} aria-hidden="true" />
-                <span>{n.label === "Penjualan" && locale === "en" ? "Sales" : t(n.label)}</span>
+                <n.icon size={18} strokeWidth={1.75} aria-hidden="true" />
+                <span className={n.short ? s.navLong : undefined}>{t(n.label)}</span>
+                {n.short && <span className={s.navShort} aria-hidden="true">{t(n.short)}</span>}
               </Link>
             ))}
           </nav>
+          <div className={s.amsDock}>
+            <a href={amsOrigin + "/dashboard"} className={s.amsButton} onClick={goToAms}>
+              <ArrowLeft size={16} aria-hidden="true" />
+              {returning ? t("Membuka AMS…") : t("Kembali ke AMS")}
+            </a>
+          </div>
           <div className={s.account}>
             <strong>{session.name}</strong>
             <span>
@@ -247,7 +254,8 @@ export function ConsultantShell({ children }: { children: React.ReactNode }) {
         </aside>
         <div className={s.body}>
           <header className={s.topbar}>
-            <span>{t("Portal Konsultan")}</span>
+            <span className={s.topbarLabel}>{t(nav.find(item => item.href !== "/konsultan" && pathname.startsWith(item.href))?.label
+              ?? (pathname === "/konsultan" ? "Beranda" : "Portal Konsultan"))}</span>
             <div className={s.actions}>
               <span className={s.topbarAccount}>{session.name}</span>
               <a href={amsOrigin + "/dashboard"} className={s.amsBackMobile}

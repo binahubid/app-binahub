@@ -86,6 +86,8 @@ const catalog = [
     code: "SS-01",
     name: "Program Kepemimpinan",
     dailyRateIdr: 25000000,
+    additionalParticipantRateIdr: 1000000,
+    includedParticipants: 30,
     capacity: "Hingga 30 peserta",
     pricingModel: "Tarif Harian Standar",
   },
@@ -93,6 +95,8 @@ const catalog = [
     code: "SS-12",
     name: "Trust & Psychological Safety",
     dailyRateIdr: 25000000,
+    additionalParticipantRateIdr: 1000000,
+    includedParticipants: 30,
     capacity: "Hingga 30 peserta",
     pricingModel: "Tarif Harian Standar",
   },
@@ -234,6 +238,14 @@ try {
           bookings: bookings.slice(0, 1),
         });
       }
+      if (path === "/api/konsultan/referrals") {
+        assert.equal(method, "GET");
+        return reply({ connected: true, total: 1, page: 0,
+          share: url.searchParams.get("share") ? { code: "BH-012345ABCD", enabled: true } : undefined,
+          totals: { visits: 3, incoming: 0, verified: 1, inProgress: 1, successful: 0, review: 0 },
+          records: [{ id: lead, leadId: lead, name: "Prospek dari referral", stage: "verified", channels: ["recommendation"], updatedAt: date }],
+        });
+      }
       if (path === "/api/konsultan/agenda") {
         const diary = url.searchParams.get("kind") === "bookings" ? bookings : tasks.filter(item => item.status === "open");
         return reply({ records: diary, total: diary.length, pageSize: 20 });
@@ -275,8 +287,7 @@ try {
               venue: "indoor",
               location: "Jakarta",
               additionalComponents: body.additionalComponents ?? [],
-              total: null,
-              pricedSubtotal: 53_500_000,
+              total: 56_000_000,
               priceNote: "Estimasi program",
             },
           });
@@ -318,7 +329,7 @@ try {
         if (body.action === "cancel_message") messages[0].status = "cancelled";
         if (body.action === "handoff") {
           local.stage = "won";
-          local.handoff = { note: body.note, requestedAt: date };
+          local.handoff = { note: body.note, requestedAt: date, proposalId: proposals.find((proposal) => proposal.status === "sent")?.id };
         }
         if (path.endsWith("/meeting")) {
           current.checklistStatus = body.status;
@@ -432,6 +443,15 @@ try {
     );
     await page.screenshot({ path: `tmp/consultant-dashboard-${width}.png` });
     checks++;
+    await page.getByRole("link", { name: "Kembali ke AMS", exact: true }).filter({ visible: true })
+      .evaluate(link => { if (link.hostname !== "ams.binahub.id") throw new Error("Invalid AMS destination"); });
+    await portalNav.getByRole("link", { name: "Referral", exact: true }).click();
+    await page.getByRole("heading", { name: "Referral saya", exact: true }).waitFor();
+    await expect(page.getByRole("textbox", { name: "Tautan referral Anda" })).toHaveValue("https://binahub.id/?ref=BH-012345ABCD");
+    await expect(page.getByRole("link", { name: "Buka peluang", exact: true })).toHaveAttribute("href", "/konsultan/clients/" + lead);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: "tmp/consultant-referrals-" + width + ".png" });
+    await portalNav.getByRole("link", { name: "Beranda", exact: true }).click();
     await page.getByRole("link", { name: "Lihat semua peluang" }).click();
     await peer.waitFor();
     await page.getByLabel("Penanggung jawab").selectOption(bob);
@@ -479,7 +499,8 @@ try {
     await mine.click();
     const detailNav = page.getByRole("navigation", { name: "Detail peluang" });
     await detailNav.waitFor();
-    assert.equal(await detailNav.getByRole("button").count(), 4);
+    await expect(detailNav.getByRole("button").last()).toHaveText("Serah terima");
+    await expect(detailNav.getByRole("button")).toHaveCount(5);
     const initialDetailReads = requests.filter(([method, path]) => method === "GET" && path === `/api/konsultan/${lead}`).length;
     assert.equal(initialDetailReads, 1, "The warmed priority detail must serve the first visit with one API read");
     if (width === 1440) {
@@ -537,7 +558,7 @@ try {
     await expect(page.getByRole("checkbox", { name: /Program Kepemimpinan/ })).toBeChecked();
     await expect(page.getByLabel("Hari per program")).toHaveValue("2");
     await expect(page.getByLabel("Jumlah peserta")).toHaveValue("50");
-    await page.getByText(/memakai 2 batch/).waitFor();
+    await page.getByText(/20 peserta tambahan/).waitFor();
     const draft = page.locator("#work-draft");
     const programsPanel = draft.getByRole("region", { name: "Program yang diusulkan" });
     const deliveryPanel = draft.getByRole("region", { name: "Rencana pelaksanaan" });
@@ -575,7 +596,10 @@ try {
     await page.getByLabel("Total komponen 1 (Rp)").fill("3500000");
     await addComponent.click();
     await page.getByLabel("Nama komponen 2").fill("Akomodasi");
-    await page.getByRole("button", { name: "Buat draf proposal" }).click();
+    const saveDraft = page.getByRole("button", { name: "Buat draf proposal" });
+    await expect(saveDraft).toBeDisabled();
+    await page.getByLabel("Total komponen 2 (Rp)").fill("2500000");
+    await saveDraft.click();
     await page
       .getByText("Draf proposal tersimpan. Tinjau PDF sebelum mengirim.")
       .waitFor();
@@ -583,12 +607,11 @@ try {
     assert.deepEqual(proposalWrite?.programCodes, [catalog[0].code]);
     assert.deepEqual(proposalWrite?.additionalComponents, [
       { name: "Sewa ruang pelatihan", amountIdr: 3500000 },
-      { name: "Akomodasi", amountIdr: null },
+      { name: "Akomodasi", amountIdr: 2500000 },
     ]);
     const proposalReview = page.locator(`details#proposal-${proposal}`);
-    await proposalReview.getByText(/Revisi 1 · Draf siap ditinjau · Investasi perlu konfirmasi/).waitFor();
-    await expect(proposalReview.getByText("Akomodasi · Perlu konfirmasi")).toBeVisible();
-    await expect(proposalReview.getByText(/Subtotal yang sudah terhitung: Rp53\.500\.000/)).toBeVisible();
+    await proposalReview.getByText(/Revisi 1 · Draf siap ditinjau · Rp56\.000\.000/).waitFor();
+    await expect(proposalReview.getByText(/Akomodasi · Rp2\.500\.000/)).toBeVisible();
     await proposalReview.getByRole("button", { name: "Siapkan pengiriman proposal" }).waitFor();
     await expect(proposalTab).toHaveAccessibleDescription("Draf siap ditinjau");
     assert.equal(await proposalReview.evaluate(element => element.open), true);
@@ -667,24 +690,50 @@ try {
     await page.getByRole("button", { name: "Perbarui", exact: true }).click();
     await nextStep.getByRole("heading", { name: "Proposal sudah dikirim" }).waitFor();
     await nextStep.getByRole("button", { name: "Klien sudah setuju?" }).click();
+    await expect(detailNav.getByRole("button", { name: "Serah terima", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#work-handoff").getByText(/SS-01 · Program Kepemimpinan/)).toBeVisible();
+    await expect(page.locator("#work-handoff").getByText(/Nilai proposal Rp56\.000\.000/)).toBeVisible();
     await page.getByLabel("Kesepakatan klien dan arahan pelaksanaan").fill("Klien menyepakati pelaksanaan di Jakarta.");
     await page.getByRole("button", { name: "Tinjau serah terima" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Serahkan ke admin" }).click();
     await nextStep.getByRole("heading", { name: "Serah terima tercatat" }).waitFor();
+    await expect(page.locator("#work-handoff").getByText("Klien menyepakati pelaksanaan di Jakarta.", { exact: true })).toBeVisible();
     await expect(nextStep).toHaveAttribute("data-priority", "neutral");
     assert.equal(await detailNav.locator("button[aria-describedby]").count(), 0);
     checks++;
+
+    if (process.env.CONSULTANT_PORTAL_HANDOFF_ONLY === "1") {
+      await page.goto(`${origin}/konsultan/clients/${lead}?step=summary&focus=handoff`, { waitUntil: "domcontentloaded" });
+      const handoffTab = detailNav.getByRole("button", { name: "Serah terima", exact: true });
+      await expect(handoffTab).toHaveAttribute("aria-current", "page");
+      const handoffPanel = page.locator("#work-handoff");
+      await expect(handoffPanel.getByText("Klien menyepakati pelaksanaan di Jakarta.", { exact: true })).toBeVisible();
+      await detailNav.getByRole("button", { name: "Ringkasan", exact: true }).click();
+      await expect(handoffPanel).toHaveCount(0);
+      await handoffTab.click();
+      await expect(handoffPanel).toBeVisible();
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.deepEqual(pageErrors, []);
+      await page.screenshot({ path: "tmp/consultant-handoff-" + width + ".png" });
+      checks++;
+      await page.close();
+      continue;
+    }
 
     await portalNav.getByRole("link", { name: "Tugas & jadwal" }).click();
     await page.getByRole("button", { name: "Jadwal", exact: true }).click();
     await page.getByText("Menunggu konfirmasi", { exact: true }).waitFor();
     await page.getByRole("link", { name: "Konfirmasi waktu konsultasi" }).click();
     const schedule = page.locator("#work-schedule");
+    await expect(schedule).toBeVisible();
     assert.equal(await schedule.getByRole("link", { name: "Jadwalkan di Cal.com" }).count(), 0,
       "Closed opportunities must not offer a new booking");
     local.handoff = null;
     local.stage = "consultation";
-    await page.getByRole("button", { name: "Perbarui", exact: true }).click();
+    await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === `/api/konsultan/${lead}`),
+      page.getByRole("button", { name: "Perbarui", exact: true }).click(),
+    ]);
     const bookingLink = schedule.getByRole("link", { name: "Jadwalkan di Cal.com" });
     await expect(bookingLink).toHaveAttribute("href", "https://cal.com/binahub/konsultasi");
     await expect(bookingLink).toHaveAttribute("target", "_blank");

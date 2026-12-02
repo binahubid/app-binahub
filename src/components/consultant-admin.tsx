@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { AdminShell } from "@/components/admin-shell";
 import { apiFetch } from "@/lib/api-fetch";
+import { workUrl } from "@/lib/consultant-workflow";
 import { consultantMaterials } from "@/lib/consultant-materials";
 import {
   consultantDate,
@@ -202,7 +203,7 @@ export function ConsultantAdmin() {
                     </div>
                     <Link
                       className={s.button}
-                      href={`/konsultan/clients/${r.id}`}
+                      href={workUrl(r.id, tab === "Serah terima" ? { section: "handoff", target: "handoff" } : undefined)}
                     >
                       {tab === "Serah terima"
                         ? "Lihat detail"

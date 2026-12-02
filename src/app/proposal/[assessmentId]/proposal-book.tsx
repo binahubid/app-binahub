@@ -135,7 +135,13 @@ function PageHeading({ number, title }: { number: string; title: string }) {
 }
 
 function BulletList({ items }: { items: string[] }) {
-  return <ul className="space-y-4">{items.filter(Boolean).map((item, index) => <li key={`${index}-${item}`} className="flex gap-4 border-b border-[#EAE7DF] pb-4 text-[14px] leading-6 text-[#334357]"><span className="mt-1 shrink-0 font-serif text-[#A37637]">{String(index + 1).padStart(2, "0")}</span><span>{item}</span></li>)}</ul>;
+  return <ul className="list-outside list-disc space-y-4 pl-5">
+    {items.filter(Boolean).map((item, index) => (
+      <li key={index} className="border-b border-[#EAE7DF] pb-4 text-[14px] leading-6 text-[#334357] marker:text-[#A37637]">
+        {item}
+      </li>
+    ))}
+  </ul>;
 }
 
 export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downloadUrl: string }) {

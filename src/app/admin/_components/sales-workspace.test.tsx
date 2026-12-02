@@ -36,7 +36,7 @@ describe("unified sales workspace", () => {
     render(<SalesWorkspace data={assessmentDashboard([])} onAction={vi.fn()} onRefresh={vi.fn()} />);
     fireEvent.click(screen.getByRole("button",{name:"Klien & proposal"}));fireEvent.click(screen.getByRole("button",{name:"Discovery organisasi"}));
     fireEvent.click(await screen.findByRole("button",{name:"Ubah checklist"}));
-    for(const label of ["Inbound","Inquiry masuk","Self Diagnostic & proposal","Mulai kampanye email","Konsultasi"]){
+    for(const label of ["Inbound","Inquiry masuk","Self Diagnostic & proposal","Outbound","Konsultasi"]){
       fireEvent.click(screen.getByRole("button",{name:label}));expect(screen.getByText("Checklist aktif")).toBeInTheDocument();
     }
     expect(confirm).toHaveBeenCalledTimes(5);
@@ -62,7 +62,7 @@ describe("unified sales workspace", () => {
   it("offers inbound and outbound from the same page with no mutation", () => {
     const action = vi.fn();
     render(<SalesWorkspace data={assessmentDashboard([])} onAction={action} onRefresh={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Mulai kampanye email" }));
+    fireEvent.click(screen.getByRole("button", { name: "Outbound" }));
     expect(screen.getByText("Kampanye outbound")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Inbound" }));
     expect(screen.getByText("Kampanye inbound")).toBeInTheDocument(); expect(action).not.toHaveBeenCalled();

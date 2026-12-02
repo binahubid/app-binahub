@@ -29,6 +29,7 @@ import { ConsultantDirectorySearch, ConsultantPending, ConsultantReads, agendaUr
 import { agendaPath, appointmentEnded, appointmentTime, bookingLabel, clientListPath, isOpenOpportunity, meetingHref, readDirectoryView, readOwner, readPage, safeWorkReturn, workUrl } from "@/lib/consultant-workflow";
 import { consultantTranslator } from "@/lib/consultant-locale";
 import { useConsultantLocale } from "@/components/consultant-language";
+import { ConsultantReferralPanel, type ConsultantReferralOverview } from "./consultant-referral-overview";
 import s from "./consultant.module.css";
 import tutorial from "./consultant-tutorials.module.css";
 const translateIndonesian = consultantTranslator("id");
@@ -180,6 +181,8 @@ export function ConsultantOverview() {
   const { t, locale } = useConsultantLocale();
   const personal = useConsultantData<ConsultantList>(consultantMyDirectoryUrl);
   const team = useConsultantData<ConsultantList>(consultantDirectoryUrl);
+  const [referralPage, setReferralPage] = useState(0);
+  const referrals = useConsultantData<ConsultantReferralOverview>(`/api/konsultan/referrals?page=${referralPage}`);
   const now = useConsultantClock();
   const own = personal.data;
   const task = own?.tasks.find((item) => item.status === "open");
@@ -208,7 +211,7 @@ export function ConsultantOverview() {
   return (
     <>
       <ConsultantHeading title={t("Beranda konsultan")} description={t("Mulai dari pekerjaan Anda dan pantau perkembangan tim.")}>
-        <button type="button" className={s.button} onClick={() => { personal.reload(); team.reload(); }}>
+        <button type="button" className={s.button} onClick={() => { personal.reload(); team.reload(); referrals.reload(); }}>
           <RefreshCw size={16} aria-hidden="true" />{t("Perbarui")}
         </button>
       </ConsultantHeading>
@@ -242,6 +245,7 @@ export function ConsultantOverview() {
             : <p className={s.compactEmpty}>{t("Belum ada jadwal konsultasi untuk Anda.")}</p>}
         </section>
       </div>
+      <ConsultantReferralPanel data={referrals.data} error={referrals.error} retry={referrals.reload} onPage={setReferralPage} />
       <section className={s.teamOverview} aria-labelledby="team-overview-title">
         <div className={s.panelTitle}>
           <h2 id="team-overview-title">{t("Ringkasan tim")}</h2>

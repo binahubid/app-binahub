@@ -5,7 +5,7 @@ import { AdminShell } from '@/components/admin-shell';
 import { apiFetch } from '@/lib/api-fetch';
 import { TAB_META } from '../_lib/constants';
 import { SalesWorkspace } from './sales-workspace';
-export function SalesInbox(){
+export function SalesInbox({ initialKind }: { initialKind?: string }){
   const [revision,setRevision]=useState(0);
   const action=useCallback(async(url:string,init?:RequestInit)=>{
     const headers=new Headers(init?.headers);if(init?.body&&!(init.body instanceof FormData))headers.set('Content-Type','application/json');
@@ -14,5 +14,5 @@ export function SalesInbox(){
     if(init?.method&&init.method!=='GET')setRevision(value=>value+1);return body;
   },[]);
   const refresh=useCallback(async()=>setRevision(value=>value+1),[]);
-  return <AdminAuthGate><AdminShell {...TAB_META['Acquisition Control']}><SalesWorkspace serverMode refreshToken={revision} onAction={action} onRefresh={refresh}/></AdminShell></AdminAuthGate>;
+  return <AdminAuthGate><AdminShell {...TAB_META['Acquisition Control']}><SalesWorkspace initialKind={initialKind} serverMode refreshToken={revision} onAction={action} onRefresh={refresh}/></AdminShell></AdminAuthGate>;
 }

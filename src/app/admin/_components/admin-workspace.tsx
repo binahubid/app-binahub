@@ -18,7 +18,6 @@ import { ObservabilityPanel } from "./observability-panel";
 import { Overview } from "./overview";
 import { PipelinePanel } from "./pipeline-panel";
 import { SmartCenterPanel } from "./smart-center-panel";
-import { SalesFunnel } from "./sales-funnel";
 import { DashboardSkeleton } from "./shared";
 import { TAB_META } from "../_lib/constants";
 import type { DashboardData } from "../_lib/types";
@@ -67,6 +66,7 @@ function AdminWorkspaceContent({ section }: { section: AdminWorkspaceSection }) 
   const router = useRouter();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [observabilityOpen, setObservabilityOpen] = useState(false);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [assessmentCategory, setAssessmentCategory] = useState("Semua");
@@ -164,9 +164,14 @@ function AdminWorkspaceContent({ section }: { section: AdminWorkspaceSection }) 
       {error && <div role="alert" aria-live="assertive" className="mb-6 border-l-4 border-red-500 bg-red-50 px-4 py-3 text-sm text-red-800"><p className="font-semibold">Data belum dapat dimuat</p><p className="mt-1 text-xs leading-5 text-red-700">{error}</p></div>}
       {loading || !data ? <DashboardSkeleton /> : (
         <div className="admin-workspace-content">
-          {section === "Overview" && <div className="mb-6"><SalesFunnel data={data} /></div>}
-          {section !== "Acquisition Control" && section !== "Sales Pipeline" && <ObservabilityPanel onAction={adminRequest} compact={section !== "Operations Control"} />}
-          {section === "Overview" && <Overview data={data} />}
+          {section !== "Overview" && section !== "Acquisition Control" && section !== "Sales Pipeline" && <ObservabilityPanel onAction={adminRequest} compact={section !== "Operations Control"} />}
+          {section === "Overview" && <>
+            <Overview data={data} />
+            <details className="mt-6 rounded-xl border border-slate-200 bg-white" onToggle={event => setObservabilityOpen(event.currentTarget.open)}>
+              <summary className="min-h-12 cursor-pointer px-5 py-4 text-sm font-semibold text-slate-700">Status sistem dan operasional</summary>
+              {observabilityOpen && <div className="border-t border-slate-100 p-4"><ObservabilityPanel onAction={adminRequest} compact /></div>}
+            </details>
+          </>}
           {section === "Acquisition Control" && <SalesWorkspace serverMode data={data} onAction={adminRequest} onRefresh={refreshDashboard} />}
           {section === "Sales Pipeline" && <PipelinePanel serverMode data={data} onAction={adminRequest} onRefresh={refreshPipelineDashboard} />}
           {section === "Client & Delivery" && <ClientDeliveryPanel data={data} onAction={adminRequest} onRefresh={refreshDashboard} />}

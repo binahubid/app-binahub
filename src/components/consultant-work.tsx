@@ -32,6 +32,7 @@ import {
 import { ConsultantPending, ConsultantReads, consultantAgendaPath, consultantDetailUrl, consultantDirectoryUrl, useConsultantClock, useConsultantData } from "./consultant-data";
 import { useConsultant } from "./consultant-shell";
 import { ConsultantContext } from "./consultant-context";
+import { referralChannelLabels } from "@/lib/consultant-client";
 import s from "./consultant.module.css";
 import proposalLayout from "./consultant-proposal-composer.module.css";
 import { useConsultantLocale } from "@/components/consultant-language";
@@ -419,6 +420,14 @@ export function ConsultantWork({ id }: { id: string }) {
         </div>
       </section>
       <ConsultantContext record={r} />
+      {!!data.referralHistory?.length && <details className={s.panel}>
+        <summary className="cursor-pointer font-semibold">{t("Riwayat referral")}</summary>
+        <ul className="mt-3 space-y-2 text-sm">
+          {data.referralHistory.map(({ channel, at }, index) => <li className="flex flex-wrap justify-between gap-2" key={channel + at + index}>
+            <span>{t(referralChannelLabels[channel] || channel)}</span><time dateTime={at}>{consultantDate(at, locale)}</time>
+          </li>)}
+        </ul>
+      </details>}
       {!canOperate && (
         <p className={s.notice}>
           {r.assigneeId

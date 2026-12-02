@@ -1,4 +1,4 @@
-import { apiFetch } from "./api-fetch";
+import { apiFetch } from "@/lib/api-fetch";
 export type ConsultantSession = {
   id: string;
   name: string;
@@ -158,6 +158,7 @@ export type ConsultantDetail = {
   proposals: Proposal[];
   messages: Message[];
   sources: { id: string; submittedAt: string; company: string }[];
+  referralHistory?: { channel: string; at: string }[];
   bookings: Booking[];
   activities: {
     id: string;
@@ -237,6 +238,10 @@ export async function downloadConsultantFile(path: string, filename: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
+export const referralChannelLabels: Record<string, string> = {
+  recommendation: "Rekomendasi Program", team_diagnosis: "Diagnosis organisasi",
+  individual_diagnosis: "Diagnosis individu", inquiry: "Inquiry", booking: "Konsultasi",
+};
 export const stageLabels: Record<string, string> = {
   identified: "Baru",
   qualified: "Terkualifikasi",

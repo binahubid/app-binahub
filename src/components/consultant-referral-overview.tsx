@@ -1,6 +1,7 @@
 "use client";
 
-import { Network } from "lucide-react";
+import { ArrowUpRight, Network } from "lucide-react";
+import Link from "next/link";
 import { consultantDate } from "@/lib/consultant-client";
 import { useConsultantLocale } from "./consultant-language";
 import { ConsultantPending } from "./consultant-data";
@@ -18,7 +19,7 @@ const channelLabels = {
 export type ConsultantReferralOverview =
   | { connected: false }
   | { connected: true; page: number; total: number; totals: { visits: number; incoming: number; verified: number; inProgress: number; successful: number; review: number };
-      records: { id: string; name: string | null; stage: keyof typeof stageLabels; channels: (keyof typeof channelLabels)[]; updatedAt: string }[] };
+      records: { id: string; leadId?: string; name: string | null; stage: keyof typeof stageLabels; channels: (keyof typeof channelLabels)[]; updatedAt: string }[] };
 
 export function ConsultantReferralPanel({ data, error, retry, onPage }: {
   data?: ConsultantReferralOverview;
@@ -46,7 +47,8 @@ export function ConsultantReferralPanel({ data, error, retry, onPage }: {
               <h3>{record.name ?? t("Referral")}</h3>
               <p className={s.muted}>{record.channels.map(channel => t(channelLabels[channel])).join(" · ")}</p>
             </div>
-            <time className={s.agendaDate} dateTime={record.updatedAt}>{consultantDate(record.updatedAt, locale)}</time>
+            <div className={s.actions}><time className={s.agendaDate} dateTime={record.updatedAt}>{consultantDate(record.updatedAt, locale)}</time>
+              {record.leadId && <Link className={s.button} href={"/konsultan/clients/" + record.leadId}>{t("Buka peluang")} <ArrowUpRight size={16} aria-hidden="true" /></Link>}</div>
           </li>)}
         </ul> : <p className={s.compactEmpty}>{t(data.total ? "Belum ada referral pada halaman ini." : "Belum ada pengisian yang terhubung ke tautan referral Anda.")}</p>}
         {data.total > 5 || data.page > 0 ? <nav className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4" aria-label={t("Halaman referral")}>

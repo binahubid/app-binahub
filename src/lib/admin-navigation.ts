@@ -10,6 +10,7 @@ import {
   FileQuestion,
   Gauge,
   Inbox,
+  Mail,
   PackageSearch,
   Settings2,
   ShieldAlert,
@@ -57,6 +58,8 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
     label: "Akuisisi & Penjualan",
     items: [
       { href: "/admin/acquisition", label: "Workspace Penjualan", shortLabel: "Penjualan", description: "Prioritas, inbound, outbound, klien, proposal, dan tindak lanjut.", icon: Sparkles },
+      { href: "/admin/analytics", label: "Analitik", shortLabel: "Analitik", description: "Penjualan, klien, email, Ads, dan referral.", icon: BarChart3 },
+      { href: "/admin/consultant-broadcast", label: "Broadcast konsultan", shortLabel: "Broadcast", description: "Kampanye email dan tindak lanjut tim konsultan.", icon: Mail },
       { href: "/admin/pipeline", label: "Pipeline Penjualan", shortLabel: "Pipeline", description: "Peluang, owner, dan next action.", icon: BarChart3 },
       { href: "/admin/assessments", label: "Self Diagnostic", shortLabel: "Self Diagnostic", description: "Hasil diagnostik dan tindak lanjut.", icon: ClipboardCheck },
       { href: "/admin/meetings", label: "Konsultasi", shortLabel: "Konsultasi", description: "Booking dan perubahan jadwal.", icon: CalendarDays },

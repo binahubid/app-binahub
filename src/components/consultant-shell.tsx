@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useEffectEvent, useState, type MouseEvent } from "react";
 import {
   LayoutDashboard,
+  BriefcaseBusiness,
   UsersRound,
   CalendarDays,
   BookOpen,
@@ -34,6 +35,7 @@ const nav = [
   { href: "/konsultan", label: "Beranda", icon: LayoutDashboard },
   { href: "/konsultan/clients", label: "Klien & peluang", icon: UsersRound },
   { href: "/konsultan/tasks", label: "Tugas & jadwal", icon: CalendarDays },
+  { href: "/konsultan/prospects", label: "Penjualan", icon: BriefcaseBusiness },
   { href: "/konsultan/materials", label: "Materi", icon: BookOpen },
 ];
 const amsOrigin = "https://ams.binahub.id";
@@ -217,14 +219,14 @@ export function ConsultantShell({ children }: { children: React.ReactNode }) {
                 onFocus={() => warmPage(n.href)}
                 onPointerDown={() => warmPage(n.href)}
                 aria-current={
-                  pathname === n.href ||
+                  pathname === n.href || n.href === "/konsultan/prospects" && ["/konsultan/broadcast", "/konsultan/analytics"].includes(pathname) ||
                   (n.href !== "/konsultan" && pathname.startsWith(n.href + "/"))
                     ? "page"
                     : undefined
                 }
               >
                 <n.icon size={19} aria-hidden="true" />
-                <span>{t(n.label)}</span>
+                <span>{n.label === "Penjualan" && locale === "en" ? "Sales" : t(n.label)}</span>
               </Link>
             ))}
           </nav>

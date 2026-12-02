@@ -116,17 +116,20 @@ export function useConsultantData<T>(url: string | null) {
   };
 }
 
-export function ConsultantPending({
-  message = "Memuat halaman…",
-  layout = "compact",
-}: {
+type PendingProps = {
   message?: string;
   layout?: "compact" | "page" | "list" | "reader";
-}) {
+};
+
+export function ConsultantPending({ message = "Memuat halaman…", layout }: PendingProps) {
   const { t } = useConsultantLocale();
+  return <PendingSkeleton message={t(message)} layout={layout} />;
+}
+
+export function PendingSkeleton({ message = "Memuat halaman…", layout = "compact" }: PendingProps) {
   return (
     <div className={s.pending} data-layout={layout} role="status">
-      <span className={s.pendingLabel}>{t(message)}</span>
+      <span className={s.pendingLabel}>{message}</span>
       <div className={s.skeleton} aria-hidden="true">
         {layout === "page" && (
           <div className={s.skeletonHeading}><span /><span /></div>

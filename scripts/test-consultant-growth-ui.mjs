@@ -73,6 +73,10 @@ try {
     assert.equal(actions[2].recipients, null);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
+    await page.goto(entry + "?screen=admin-broadcast");
+    await page.getByRole("heading", { name: "Kampanye konsultan" }).waitFor();
+    assert.deepEqual(errors, []);
+
     await page.goto(entry + "?screen=analytics");
     await page.getByText("60%", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Email", exact: true }).click();

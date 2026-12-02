@@ -5,7 +5,7 @@ import { BarChart3, Download } from "lucide-react";
 import { consultantRequest, stageLabels } from "@/lib/consultant-client";
 import { parseCsvRows } from "@/app/admin/_lib/prospect-import";
 import { ConsultantGrowthNav } from "./consultant-growth-nav";
-import { ConsultantPending } from "./consultant-data";
+import { ConsultantPending, PendingSkeleton } from "./consultant-data";
 
 type Data = {
   sales: { leads: number; won: number; lost: number; dealValue: number | null; pricedDeals: number; open: number; overdue: number };
@@ -187,7 +187,7 @@ export function SalesAnalytics({ admin = false }: { admin?: boolean }) {
     </div>
     {error && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {message && <p role="status" className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
-    {!data && !error && <ConsultantPending message="Memuat analitik…" />}
+    {!data && !error && (admin ? <PendingSkeleton message="Memuat analitik…" /> : <ConsultantPending message="Memuat analitik…" />)}
     {current && sales && <>
       {(view === "Ringkasan" || view === "Penjualan") && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric title="Prospek baru" value={number(sales.leads)} note="Kontak CRM yang dibuat dalam periode ini." delta={previous ? sales.leads-previous.sales.leads : undefined}/>

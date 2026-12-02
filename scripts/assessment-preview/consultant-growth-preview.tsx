@@ -7,7 +7,10 @@ import "@/app/globals.css";
 
 const screen = new URLSearchParams(window.location.search).get("screen");
 createRoot(document.getElementById("root")!).render(
-  <ConsultantLocaleProvider initialLocale="id"><main className="min-h-screen bg-slate-50 p-4">
-    {screen === "analytics" ? <SalesAnalytics admin /> : screen === "broadcast" ? <ConsultantBroadcast /> : <ConsultantProspects />}
-  </main></ConsultantLocaleProvider>,
+  <main className="min-h-screen bg-slate-50 p-4">
+    {screen === "analytics" ? <SalesAnalytics admin /> : screen === "admin-broadcast" ? <ConsultantBroadcast admin /> :
+      <ConsultantLocaleProvider initialLocale="id">
+        {screen === "broadcast" ? <ConsultantBroadcast /> : <ConsultantProspects />}
+      </ConsultantLocaleProvider>}
+  </main>,
 );

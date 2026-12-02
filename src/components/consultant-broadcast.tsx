@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, Mail, Plus, Send } from "lucide-react";
 import { consultantRequest, referralChannelLabels as channels } from "@/lib/consultant-client";
 import { ConsultantGrowthNav } from "./consultant-growth-nav";
-import { ConsultantPending } from "./consultant-data";
+import { ConsultantPending, PendingSkeleton } from "./consultant-data";
 import { prospectEligible, type ProspectList } from "./consultant-prospects";
 
 const url = "/api/konsultan/broadcast";
@@ -200,7 +200,7 @@ export function ConsultantBroadcast({ admin = false }: { admin?: boolean }) {
             onClick={() => void submit("schedule")}><Send size={16} /> Jadwalkan broadcast</button></div>
       </section>}
     </form>}
-    {!data && !alert && <ConsultantPending message="Memuat kampanye…" />}
+    {!data && !alert && (admin ? <PendingSkeleton message="Memuat kampanye…" /> : <ConsultantPending message="Memuat kampanye…" />)}
     {data && <section className="rounded-lg border border-slate-200 bg-white p-4 sm:p-6">
       <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{admin ? "Kampanye konsultan" : "Kampanye saya"}</h2>
         <button className={btn} onClick={() => setReload(value => value + 1)}>Perbarui</button></div>

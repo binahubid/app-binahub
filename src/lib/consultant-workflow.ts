@@ -119,7 +119,8 @@ export function isOpenOpportunity(record: ConsultantLead) {
 }
 
 export function canAttachProposal(proposal: Proposal, revision: number | undefined) {
-  return !proposal.priceRefresh && revision !== undefined && proposal.checklist_revision === revision;
+  return !proposal.priceRefresh && revision !== undefined && proposal.checklist_revision === revision
+    && (!proposal.discountApprovalRequired || proposal.discountApproval?.status === "approved");
 }
 
 type WorkAction = {
@@ -310,6 +311,18 @@ export function workAction(
     label: "Susun Proposal Pelaksanaan",
     destination: { section: "proposal", target: "draft" },
   };
+  if (latest?.discountApprovalRequired && !latest.priceRefresh && latest.checklist_revision === checklistRevision
+    && latest.discountApproval?.status !== "approved") {
+    const decision = latest.discountApproval?.status;
+    return {
+      status: decision === "pending" ? "Menunggu keputusan CEO"
+        : decision === "rejected" ? "Pengecualian diskon ditolak" : "Diskon memerlukan persetujuan CEO",
+      description: decision === "pending" ? "Pantau keputusan di riwayat revisi."
+        : decision === "rejected" ? "Tinjau catatan CEO dan siapkan revisi penawaran." : "Cantumkan alasan negosiasi pada revisi yang akan diajukan.",
+      label: "Tinjau proposal",
+      destination: { section: "proposal", target: "review", proposalId: latest.id },
+    };
+  }
   if (latest && !ready) return {
     status: "Proposal perlu revisi",
     description: latest.priceRefresh ? "Tarif katalog untuk draf ini sudah bisa dihitung. Buat revisi untuk memperbarui estimasi."

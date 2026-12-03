@@ -61,12 +61,22 @@ export type Program = {
   pricingModel: string;
   capacity: string;
 };
+export type DiscountApproval = {
+  proposal_id: string;
+  status: "pending" | "approved" | "rejected";
+  requested_at: string;
+  reason: string;
+  decided_at: string | null;
+  decision_note: string | null;
+};
 export type Proposal = {
   id: string;
   revision: number;
   status: string;
   checklist_revision: number;
   priceRefresh?: boolean;
+  discountApprovalRequired?: boolean;
+  discountApproval?: DiscountApproval;
   created_at: string;
   snapshot: {
     programs: {
@@ -75,6 +85,7 @@ export type Proposal = {
       objectives: string[];
       dailyRate: number | null;
       total: number | null;
+      baseTotalIdr?: number;
       priceBasis?: string;
       pricingSource?: "catalog" | "manual";
     }[];

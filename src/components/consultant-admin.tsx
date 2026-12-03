@@ -17,6 +17,7 @@ import { useConsultantData } from "./consultant-data";
 import s from "./consultant.module.css";
 import guide from "./work-guide.module.css";
 import { WorkGuideHint } from "./work-guide";
+import { ConsultantDiscountQueue } from "./consultant-discount-queue";
 
 type Member = {
   user_id: string;
@@ -40,6 +41,7 @@ type AdminData = {
 const tabs = [
   "Keanggotaan",
   "Penugasan",
+  "Persetujuan diskon",
   "Serah terima",
   "Materi",
 ] as const;
@@ -150,6 +152,7 @@ export function ConsultantAdmin() {
           {status}
         </p>
       )}
+      {tab === "Persetujuan diskon" && <ConsultantDiscountQueue />}
       {tab === "Keanggotaan" && (
         <section className={s.panel}>
           <div className={s.heading}>

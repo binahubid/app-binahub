@@ -35,6 +35,7 @@ import {
 import { ConsultantPending, ConsultantReads, consultantAgendaPath, consultantDetailUrl, consultantDirectoryUrl, useConsultantClock, useConsultantData } from "./consultant-data";
 import { useConsultant } from "./consultant-shell";
 import { ConsultantContext } from "./consultant-context";
+import { ConsultantDocumentLinks } from "./consultant-document-workspace";
 import { referralChannelLabels } from "@/lib/consultant-client";
 import s from "./consultant.module.css";
 import proposalLayout from "./consultant-proposal-composer.module.css";
@@ -63,6 +64,9 @@ const events: Record<string, string> = {
   delivery_agreement_saved: "Kesepakatan pelaksanaan disimpan",
   consultant_replacement_requested: "Permintaan pengganti",
   consultant_proposal_created: "Draf proposal dibuat",
+  consultant_discount_requested: "Diskon diajukan ke CEO",
+  consultant_discount_decided: "Keputusan diskon tercatat",
+  consultant_document_saved: "Draf dokumen tersimpan",
   consultant_message_queued: "Email dijadwalkan",
   consultant_message_accepted: "Email diterima penyedia",
 };
@@ -719,10 +723,16 @@ export function ConsultantWork({ id }: { id: string }) {
             {data.proposals.length ? (
               data.proposals.map((p) => {
                 const current = canAttachProposal(p, checklistRevision);
+                const matchesChecklist = !p.priceRefresh && p.checklist_revision === checklistRevision;
+                const approval = p.discountApproval;
+                const awaitingApproval = p.discountApprovalRequired && approval?.status !== "approved";
+                const approvalLabel = approval?.status === "pending" ? "Menunggu keputusan CEO"
+                  : approval?.status === "approved" ? "Diskon disetujui CEO"
+                    : approval?.status === "rejected" ? "Diskon ditolak CEO" : "Perlu persetujuan CEO";
                 return (
                 <details className={s.details} key={p.id} id={"proposal-" + p.id} tabIndex={-1}>
-                  <summary>{t("Revisi {0}", [p.revision])} · {t(p.status === "sent" ? "Terkirim" : current ? "Draf siap ditinjau" : "Draf · Perlu revisi")} · {p.snapshot.total === null ? t("Investasi perlu konfirmasi") : consultantMoney(p.snapshot.total)}</summary>
-                  {!current && <p className={s.attentionText}>{t(refreshingChecklist ? "Memuat versi checklist terbaru…"
+                  <summary>{t("Revisi {0}", [p.revision])} · {t(p.status === "sent" ? "Terkirim" : awaitingApproval ? approvalLabel : current ? "Draf siap ditinjau" : "Draf · Perlu revisi")} · {p.snapshot.total === null ? t("Investasi perlu konfirmasi") : consultantMoney(p.snapshot.total)}</summary>
+                  {!matchesChecklist && <p className={s.attentionText}>{t(refreshingChecklist ? "Memuat versi checklist terbaru…"
                     : p.priceRefresh ? "Buat draf baru dengan nominal lengkap dan tarif terbaru."
                     : "Revisi ini memakai checklist sebelumnya dan tidak dapat dijadikan lampiran baru.")}</p>}
                   <p>
@@ -734,10 +744,14 @@ export function ConsultantWork({ id }: { id: string }) {
                     {p.snapshot.programs.map((program) => (
                       <li key={program.code}>
                         {program.name} · {program.total === null ? t("Investasi perlu konfirmasi") : consultantMoney(program.total)}
+                        {program.baseTotalIdr != null && <div className={s.muted}>{t("Harga acuan {0}", [consultantMoney(program.baseTotalIdr)])}</div>}
                         {program.priceBasis && <div className={s.muted}>{program.priceBasis}</div>}
                       </li>
                     ))}
                   </ul>
+                  {p.snapshot.scopeNote && <p className="whitespace-pre-line">
+                    <strong>{t("Ruang lingkup untuk klien")}</strong> · {p.snapshot.scopeNote}
+                  </p>}
                   {!!p.snapshot.additionalComponents?.length && <>
                     <h3>{t("Komponen tambahan")}</h3>
                     <ul className={s.list}>
@@ -748,8 +762,24 @@ export function ConsultantWork({ id }: { id: string }) {
                   </>}
                   {p.snapshot.total === null && p.snapshot.pricedSubtotal != null && <p>{t("Subtotal yang sudah terhitung: {0}", [consultantMoney(p.snapshot.pricedSubtotal)])}</p>}
                   <p>{p.snapshot.priceNote}</p>
+                  {p.discountApprovalRequired && (
+                    <div className={s.flowNotice}>
+                      <p className="font-semibold">{t(approvalLabel)}</p>
+                      {awaitingApproval && <p>{t("PDF dan pengiriman tersedia setelah CEO menyetujui revisi ini.")}</p>}
+                      {approval?.decision_note && <p className="whitespace-pre-line">{approval.decision_note}</p>}
+                      {canSend && matchesChecklist && awaitingApproval && !approval && <form className="mt-3 grid gap-3"
+                        onSubmit={(e) => submit(e, f => consultantRequest(`${endpoint}/proposals/${p.id}/discount`, {
+                          version, reason: value(f, "reason"),
+                        }), "Pengecualian diskon sudah diajukan ke CEO.")}>
+                        <label className={s.field}>{t("Alasan pengajuan")}
+                          <textarea name="reason" rows={3} required maxLength={2000} placeholder={t("Ringkas alasan klien meminta penyesuaian harga.")} />
+                        </label>
+                        <button type="submit" className={s.primary} disabled={busy}>{t("Ajukan persetujuan CEO")}</button>
+                      </form>}
+                    </div>
+                  )}
                   <div className={s.actions}>
-                    <button className={s.button} disabled={busy} onClick={() => download(p)}>
+                    <button className={s.button} disabled={busy || awaitingApproval} onClick={() => download(p)}>
                       <Download size={16} aria-hidden="true" />{t("Unduh PDF")}
                     </button>
                     {canSend && current && p.status === "draft" && (
@@ -809,10 +839,15 @@ export function ConsultantWork({ id }: { id: string }) {
                       const amount = f.get(`programPrice-${code}`);
                       return amount === null ? [] : [{ code, amountIdr: Number(amount) }];
                     });
+                    const offerPrices = programCodes.flatMap(code => {
+                      const amount = value(f, `offerPrice-${code}`);
+                      return amount ? [{ code, amountIdr: Number(amount) }] : [];
+                    });
                     const created = await consultantRequest<Proposal>(`${endpoint}/proposals`, {
                       version,
                       programCodes,
                       ...(manualPrices.length ? { manualPrices } : {}),
+                      ...(offerPrices.length ? { offerPrices } : {}),
                       days: Number(f.get("days")),
                       participants: Number(f.get("participants")),
                       venue: value(f, "venue"),
@@ -1070,6 +1105,7 @@ export function ConsultantWork({ id }: { id: string }) {
               }, "Persiapan deal tersimpan.")}
             />
           ) : <p className={s.muted}>{t("Belum ada persiapan deal yang tercatat.")}</p>}
+          {eligibleHandoff && <ConsultantDocumentLinks id={id} />}
         </section>
       )}
       {section === "handoff" && (
@@ -1079,6 +1115,7 @@ export function ConsultantWork({ id }: { id: string }) {
             <>
               <p className={s.muted}>{t("Diserahkan ke admin pada {0}", [consultantDate(handoff.requestedAt, locale)])}</p>
               <p className="mt-2 whitespace-pre-line">{handoff.note}</p>
+              {canOperate && handoff.delivery?.confirmed && <ConsultantDocumentLinks id={id} />}
             </>
           ) : (
             <p className={s.muted}>{eligibleHandoff

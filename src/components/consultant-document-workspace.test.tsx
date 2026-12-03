@@ -1,0 +1,92 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { consultantRequest, downloadConsultantFile } from "@/lib/consultant-client";
+import { ConsultantDocumentWorkspace } from "./consultant-document-workspace";
+import { ConsultantDiscountQueue } from "./consultant-discount-queue";
+import { ConsultantLocaleProvider } from "./consultant-language";
+
+const mocks = vi.hoisted(() => ({
+  load: vi.fn(), request: vi.fn(), download: vi.fn(), reload: vi.fn(),
+}));
+vi.mock("@/lib/api-fetch", () => ({ apiFetch: vi.fn() }));
+vi.mock("@/lib/consultant-client", async original => ({
+  ...(await original<typeof import("@/lib/consultant-client")>()),
+  consultantRequest: mocks.request,
+  downloadConsultantFile: mocks.download,
+}));
+vi.mock("./consultant-data", async original => ({
+  ...(await original<typeof import("./consultant-data")>()),
+  useConsultantData: mocks.load,
+}));
+
+const id = "0baac001-8210-4e21-b292-cb92d92e8af0";
+const proposalId = "c2a49fb8-5f55-45a8-b8c7-826f99f9aed2";
+const total = 25_000_000;
+const saved = { revision: 1, updatedAt: "2026-12-04T09:00:00Z", stale: false };
+const term = { name: "DP", amountIdr: 12_500_000, dueOn: "2026-12-10", basis: "advance" };
+const fields = {
+  title: "Surat Konfirmasi Pekerjaan – Team Building", number: "BH/SKP/CONTOH", issuedOn: "2026-12-04", issuedPlace: "Jakarta",
+  clientName: "Nadia Putri", clientRole: "Manajer SDM", clientCompany: "PT Contoh Karya", clientAddress: "",
+  senderName: "Raka Pratama", senderRole: "CEO", senderCaption: "Hormat kami", clientCaption: "Disetujui oleh",
+  purchaseOrder: "", paymentInstructions: "", wording: "Kompensasi [[NILAI]]\n[[TERMIN]]",
+  terms: [{ ...term, name: "Pelunasan", amountIdr: total, basis: "after_delivery" }],
+  items: [],
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.request.mockResolvedValue(saved);
+  mocks.download.mockResolvedValue(undefined);
+});
+
+describe("consultant commercial documents", () => {
+  it("saves customized SKP text against the accepted proposal and downloads that revision", async () => {
+    mocks.load.mockReturnValue({ reload: mocks.reload, data: {
+      kind: "skp", proposalId, proposalRevision: 3, workspaceVersion: 6, skpRevision: null,
+      company: fields.clientCompany, total, selectedTerm: 0, availableTerms: [], hasSkp: false, fields, saved: null,
+    } });
+    render(<ConsultantLocaleProvider initialLocale="id"><ConsultantDocumentWorkspace kind="skp" id={id} /></ConsultantLocaleProvider>);
+    const download = screen.getByRole("button", { name: "Unduh PDF draf" });
+    expect(download).toBeDisabled();
+    const wording = "Nilai pekerjaan [[NILAI]]\nSesuai kesepakatan [[TERMIN]]\nSertakan materi peserta.";
+    fireEvent.change(screen.getByRole("textbox", { name: "Edit teks draf" }), { target: { value: wording } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan draf" }));
+    expect(consultantRequest).toHaveBeenCalledWith(`/api/konsultan/${id}/documents`, expect.objectContaining({
+      proposalId, workspaceVersion: 6, kind: "skp", termIndex: 0, fields: expect.objectContaining({ wording }),
+    }));
+    await waitFor(() => expect(download).toBeEnabled());
+    fireEvent.click(download);
+    expect(downloadConsultantFile).toHaveBeenCalledWith(`/api/konsultan/${id}/documents?kind=skp&format=pdf`, "Draf-SKP.pdf");
+    await screen.findByText("PDF draf diunduh.");
+  });
+
+  it("loads the selected invoice term and disables saving a mismatched total", () => {
+    mocks.load.mockImplementation((url: string) => {
+      const selectedTerm = url.includes("term=2") ? 2 : 1;
+      return { reload: mocks.reload, data: {
+        kind: "invoice", proposalId, proposalRevision: 3, workspaceVersion: 6, skpRevision: 1,
+        company: fields.clientCompany, total, selectedTerm, term,
+        availableTerms: [{ ...term, index: 1 }, { ...term, index: 2, name: "Pelunasan", basis: "after_delivery" }],
+        hasSkp: true, fields: { ...fields, title: "Invoice", terms: [], items: [
+          { description: "Tagihan dari SKP", quantity: 1, unitPriceIdr: term.amountIdr },
+        ] }, saved: null,
+      } };
+    });
+    render(<ConsultantLocaleProvider initialLocale="id"><ConsultantDocumentWorkspace kind="invoice" id={id} /></ConsultantLocaleProvider>);
+    fireEvent.change(screen.getByRole("combobox", { name: "Termin pembayaran" }), { target: { value: "2" } });
+    expect(mocks.load).toHaveBeenLastCalledWith(`/api/konsultan/${id}/documents?kind=invoice&term=2`);
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Harga satuan (Rp)" }), { target: { value: "10000000" } });
+    expect(screen.getByRole("button", { name: "Simpan draf" })).toBeDisabled();
+    expect(consultantRequest).not.toHaveBeenCalled();
+  });
+
+  it("renders the admin discount queue without a consultant language provider", () => {
+    mocks.load.mockReturnValue({ reload: mocks.reload });
+    const component = render(<ConsultantDiscountQueue />);
+    expect(screen.getByText("Memuat pengajuan diskon…")).toBeInTheDocument();
+    mocks.load.mockReturnValue({ reload: mocks.reload, data: { canDecide: false, total: 0, records: [] } });
+    component.rerender(<ConsultantDiscountQueue />);
+    expect(screen.getByText("Belum ada pengajuan dengan status ini.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Setujui revisi" })).not.toBeInTheDocument();
+  });
+});

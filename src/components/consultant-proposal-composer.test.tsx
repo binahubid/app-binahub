@@ -40,7 +40,7 @@ describe("consultant proposal pricing", () => {
     fireEvent.change(search, { target: { value: "" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /SS-11 · Team Building/ }));
     const create = screen.getByRole("button", { name: "Buat draf proposal" });
-    const fee = screen.getByRole("spinbutton", { name: /Culture Activation.*Harga total/ });
+    const fee = screen.getByRole("spinbutton", { name: /Culture Activation.*Harga acuan/ });
     expect(screen.getByText(/5 peserta tambahan × Rp700\.000 per hari/)).toBeInTheDocument();
     expect(create).toBeDisabled();
     fireEvent.change(fee, { target: { value: "0" } });
@@ -52,9 +52,16 @@ describe("consultant proposal pricing", () => {
     expect(create).toBeDisabled();
     fireEvent.change(screen.getByRole("textbox", { name: "Nama komponen 1" }), { target: { value: "Sewa tempat" } });
     fireEvent.change(screen.getByRole("spinbutton", { name: "Total komponen 1 (Rp)" }), { target: { value: "1000000" } });
+    fireEvent.click(screen.getByText("Harga negosiasi", { exact: false }));
+    const offer = screen.getByRole("spinbutton", { name: "Harga penawaran Team Building (Rp)" });
+    fireEvent.change(offer, { target: { value: "45600000" } });
+    expect(screen.getByText("Diskon 20%")).toBeInTheDocument();
+    fireEvent.change(offer, { target: { value: "43000000" } });
+    expect(screen.getByText(/Perlu persetujuan CEO/)).toBeInTheDocument();
+    expect(create).toBeEnabled();
     fireEvent.click(create);
     expect(submit.mock.results[0]?.value).toMatchObject({
-      "programPrice-SS-18": "42000000", additionalAmount: "1000000",
+      "programPrice-SS-18": "42000000", "offerPrice-SS-11": "43000000", additionalAmount: "1000000",
     });
     expect(submit.mock.results[0]?.value).not.toHaveProperty("programPrice-SS-11");
   });

@@ -1,0 +1,7 @@
+.context:has([data-work-guide]) [data-work-guide-target] {
+  box-shadow: 0 0 0 2px #ad762a;
+}
+
+.context:has(input:focus, textarea:focus, select:focus, [contenteditable]:focus, [role="dialog"]) [data-work-guide-target] {
+  box-shadow: none;
+}

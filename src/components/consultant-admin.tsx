@@ -15,6 +15,8 @@ import {
 import { Pager } from "./consultant-overview";
 import { useConsultantData } from "./consultant-data";
 import s from "./consultant.module.css";
+import guide from "./work-guide.module.css";
+import { WorkGuideHint } from "./work-guide";
 
 type Member = {
   user_id: string;
@@ -109,25 +111,35 @@ export function ConsultantAdmin() {
         </Link>
       }
     >
-      <nav aria-label="Pengelolaan tim konsultan" className={s.tabs}>
-        {tabs.map((t) => (
-          <button
-            key={t}
-            aria-current={tab === t ? "page" : undefined}
-            type="button"
-            onClick={() => {
-              setTab(t);
-              setPage(0);
-              setQuery("");
-              setSearch("");
-              setError("");
-              setStatus("");
-            }}
-          >
-            {t}
-          </button>
-        ))}
-      </nav>
+      <div className={guide.context}>
+        <nav aria-label="Pengelolaan tim konsultan" className={s.tabs}>
+          {tabs.map((t) => (
+            <button
+              key={t}
+              aria-current={tab === t ? "page" : undefined}
+              data-work-guide-target={t === "Serah terima" && tab !== t ? "" : undefined}
+              type="button"
+              onClick={() => {
+                setTab(t);
+                setPage(0);
+                setQuery("");
+                setSearch("");
+                setError("");
+                setStatus("");
+              }}
+            >
+              {t}
+            </button>
+          ))}
+        </nav>
+        {!leads.error && !!leads.data?.summary.handoffs && (tab !== "Serah terima" || !!leads.data.records.length) && (
+          <WorkGuideHint scope="admin" className="mb-4 max-w-2xl">
+            {tab === "Serah terima"
+              ? "Pilih Lihat detail pada serah terima yang akan Anda proses."
+              : "Buka tab Serah terima untuk memeriksa kesepakatan yang dikirim konsultan."}
+          </WorkGuideHint>
+        )}
+      </div>
       {(error || data.error || leads.error) && (
         <p className={s.error} role="alert">
           {error || data.error || leads.error}

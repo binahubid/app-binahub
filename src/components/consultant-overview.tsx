@@ -32,6 +32,8 @@ import { consultantTranslator } from "@/lib/consultant-locale";
 import { useConsultantLocale } from "@/components/consultant-language";
 import { type ConsultantReferralOverview } from "./consultant-referral-overview";
 import s from "./consultant.module.css";
+import guide from "./work-guide.module.css";
+import { WorkGuideHint } from "./work-guide";
 import tutorial from "./consultant-tutorials.module.css";
 const translateIndonesian = consultantTranslator("id");
 
@@ -54,14 +56,14 @@ export function ConsultantHeading({
   children,
 }: {
   title: string;
-  description: string;
+  description?: string;
   children?: React.ReactNode;
 }) {
   return (
     <header className={s.heading}>
       <div>
         <h1>{title}</h1>
-        <p>{description}</p>
+        {description && <p>{description}</p>}
       </div>
       {children && <div className={s.actions}>{children}</div>}
     </header>
@@ -217,7 +219,7 @@ export function ConsultantOverview() {
         </button>
       </ConsultantHeading>
       <div className={s.homeLead}>
-        <section className={s.priorityPanel} data-priority={priority} aria-labelledby="consultant-priority-title">
+        <section className={`${s.priorityPanel} ${guide.context}`} data-priority={priority} aria-labelledby="consultant-priority-title">
           <p className={s.priorityLabel} id="consultant-priority-title"><ListTodo size={18} aria-hidden="true" />{t("Prioritas saya")}</p>
           {personal.error ? (
             <div role="alert"><p>{t(personal.error)}</p><button type="button" className={s.button} onClick={personal.reload}>{t("Coba lagi")}</button></div>
@@ -227,9 +229,14 @@ export function ConsultantOverview() {
               <h2>{title}</h2>
               <p>{[context, date && consultantDate(date, locale)].filter(Boolean).join(" · ")
                 || t("Peluang yang sudah ditugaskan akan muncul di sini.")}</p>
-              <WorkLink className={s.priorityAction} href={next.href} leadId={priorityTask?.lead_id || meetingLead || active?.id} warmOnMount>
+              <WorkLink className={s.priorityAction} href={next.href} leadId={priorityTask?.lead_id || meetingLead || active?.id} warmOnMount data-work-guide-target>
                 {t(next.label)}<ArrowRight size={18} aria-hidden="true" />
               </WorkLink>
+              {(priorityTask || meetingLead || active) && (
+                <WorkGuideHint scope="consultant" dark label={t("Panduan kerja")} skipLabel={t("Lewati")} className="mt-3">
+                  {t("Buka prioritas ini untuk melihat langkah berikutnya.")}
+                </WorkGuideHint>
+              )}
             </>
           )}
         </section>

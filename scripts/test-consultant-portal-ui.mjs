@@ -552,6 +552,8 @@ try {
     await question.fill("Koordinasi antartim perlu lebih konsisten.");
     await page.getByRole("button", { name: "Tandai selesai" }).first().click();
     await expect(page.getByText("Checklist meeting berhasil diselesaikan.")).toBeVisible();
+    const workGuide = page.getByRole("complementary", { name: "Panduan kerja" });
+    await expect(workGuide).toContainText(/checklist terbaru|membuat draf proposal/);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await page.locator("#work-checklist").getByRole("button", { name: "Susun Proposal Pelaksanaan" }).click();
     checks++;
@@ -614,6 +616,7 @@ try {
     await expect(proposalReview.getByText(/Akomodasi · Rp2\.500\.000/)).toBeVisible();
     await proposalReview.getByRole("button", { name: "Siapkan pengiriman proposal" }).waitFor();
     await expect(proposalTab).toHaveAccessibleDescription("Draf siap ditinjau");
+    await expect(workGuide).toContainText("Periksa isi dan biaya pada PDF");
     assert.equal(await proposalReview.evaluate(element => element.open), true);
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Unduh PDF" }).click();
@@ -689,14 +692,19 @@ try {
     messages[0].status = "accepted";
     await page.getByRole("button", { name: "Perbarui", exact: true }).click();
     await nextStep.getByRole("heading", { name: "Proposal sudah dikirim" }).waitFor();
+    await expect(workGuide).toHaveCount(0);
     await nextStep.getByRole("button", { name: "Klien sudah setuju?" }).click();
     await expect(detailNav.getByRole("button", { name: "Serah terima", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#work-handoff").getByText(/SS-01 · Program Kepemimpinan/)).toBeVisible();
     await expect(page.locator("#work-handoff").getByText(/Nilai proposal Rp56\.000\.000/)).toBeVisible();
-    await page.getByLabel("Kesepakatan klien dan arahan pelaksanaan").fill("Klien menyepakati pelaksanaan di Jakarta.");
+    const handoffNote = page.getByLabel("Kesepakatan klien dan arahan pelaksanaan");
+    await handoffNote.fill("Klien menyepakati pelaksanaan di Jakarta.");
+    await expect(handoffNote).toBeFocused();
+    await expect(workGuide).toContainText("Catat kesepakatan klien");
     await page.getByRole("button", { name: "Tinjau serah terima" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Serahkan ke admin" }).click();
     await nextStep.getByRole("heading", { name: "Serah terima tercatat" }).waitFor();
+    await expect(workGuide).toHaveCount(0);
     await expect(page.locator("#work-handoff").getByText("Klien menyepakati pelaksanaan di Jakarta.", { exact: true })).toBeVisible();
     await expect(nextStep).toHaveAttribute("data-priority", "neutral");
     assert.equal(await detailNav.locator("button[aria-describedby]").count(), 0);
@@ -857,6 +865,34 @@ try {
       assert.equal(await select.getByRole("option", { name: members[1].name }).count(), 0);
       assert(await select.isEnabled());
       asAdmin = false;
+      checks++;
+    }
+
+    if (width === 390 || width === 1440) {
+      local.stage = "consultation";
+      local.handoff = null;
+      await page.goto(`${origin}/konsultan`, { waitUntil: "domcontentloaded" });
+      await expect(workGuide).toBeVisible();
+      await workGuide.getByRole("button", { name: "Lewati" }).click();
+      await expect(workGuide).toHaveCount(0);
+      await portalNav.getByRole("link", { name: "Referral", exact: true }).click();
+      await page.getByRole("heading", { name: "Referral saya" }).waitFor();
+      await portalNav.getByRole("link", { name: "Beranda", exact: true }).click();
+      await page.getByRole("heading", { name: "Beranda konsultan" }).waitFor();
+      await expect(workGuide).toHaveCount(0);
+      await page.reload();
+      await expect(workGuide).toBeVisible();
+
+      await page.getByRole("link", { name: "Pengaturan", exact: true }).click();
+      const preference = page.getByRole("switch", { name: "Tampilkan panduan kerja" });
+      await expect(preference).toBeChecked();
+      await preference.uncheck();
+      await page.reload();
+      await expect(preference).not.toBeChecked();
+      await portalNav.getByRole("link", { name: "Beranda", exact: true }).click();
+      await page.getByRole("heading", { name: "Beranda konsultan" }).waitFor();
+      await expect(workGuide).toHaveCount(0);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       checks++;
     }
 

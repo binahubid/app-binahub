@@ -25,6 +25,8 @@ import type {
 import { formatDate } from "../_lib/utils";
 import { buildClientJourney } from "../_lib/client-journey";
 import { AssessmentBrief, ClientJourneyContext } from "./client-journey";
+import guide from "@/components/work-guide.module.css";
+import { WorkGuideHint } from "@/components/work-guide";
 import { ClientHandoffForm } from "./client-handoff-form";
 import {
   AdminInput,
@@ -38,6 +40,33 @@ import {
   Panel,
   StatCard,
 } from "./shared";
+
+function nextDeliveryGuide(project: DeliveryProjectRecord, hasMetrics: boolean, openMilestoneId?: string) {
+  const stage = project.deliveryStage;
+  if (["completed", "cancelled", "on_hold"].includes(stage)) return null;
+  if ((!project.deliveryGoal || !hasMetrics) && ["handoff", "kickoff", "planning"].includes(stage)) {
+    return { target: "goals", text: "Periksa nilai yang tercatat, lalu klik Lengkapi tujuan & indikator untuk mencatat hasil yang disepakati dengan klien." };
+  }
+  if (stage === "handoff") {
+    return { target: "project", text: "Setelah jadwal awal disepakati, buka Proyek dan simpan tahap Pertemuan awal." };
+  }
+  if (stage === "kickoff" && project.engagementId) {
+    return { target: "ams", text: "Jika proyek membutuhkan associate, klik Buat penugasan di AMS. Setelah tim dan jadwal siap, simpan tahap Perencanaan di Proyek." };
+  }
+  if (stage === "kickoff" || stage === "planning") {
+    return { target: "project", text: "Catat milestone yang diperlukan. Saat kegiatan dimulai, buka Proyek dan simpan tahap Berjalan." };
+  }
+  if (stage === "in_progress" && openMilestoneId) {
+    return { target: "milestone", text: "Perbarui kemajuan milestone dari hasil kerja tim. Tinjau hasilnya sebelum menutup proyek." };
+  }
+  if (stage === "in_progress") {
+    return { target: "project", text: "Setelah pekerjaan dan tinjauan hasil selesai, buka Proyek dan simpan tahap Selesai." };
+  }
+  if (stage === "at_risk") {
+    return { target: "project", text: "Perbarui ringkasan risiko dan tindak lanjut bersama penanggung jawab pelaksanaan." };
+  }
+  return null;
+}
 
 type ModalName = "handoff" | "account" | "stakeholder" | "project" | "milestone" | "health" | "retention" | null;
 
@@ -137,6 +166,12 @@ export function ClientDeliveryPanel({
   ].filter((leadId): leadId is string => Boolean(leadId)));
   const handoffProject = (data.deliveryProjects || []).find(item => item.initialHandoff && item.sourceLeadId === handoffLead?.id);
   const wonAwaitingHandoff = (data.pipelineLeads || []).filter((lead) => lead.opportunityStage === "won" && !convertedLeadIds.has(lead.id));
+
+  const nextMilestone = milestones.find(item => !["completed", "cancelled"].includes(item.status));
+  const pendingGuide = !modal && !selectedAccountId && wonAwaitingHandoff.length > 0;
+  const projectGuide = !modal && !pendingGuide && selectedProject
+    ? nextDeliveryGuide(selectedProject, projectSuccessMetrics.length > 0, nextMilestone?.id)
+    : null;
 
   const closeModal = () => {
     setModal(null);
@@ -258,7 +293,10 @@ export function ClientDeliveryPanel({
       </div>
 
       {wonAwaitingHandoff.length > 0 && (
-        <Panel title="Deal Menunggu Serah Terima" action={`${wonAwaitingHandoff.length} peluang`}>
+        <Panel title="Deal Menunggu Serah Terima" action={`${wonAwaitingHandoff.length} peluang`} className={guide.context}>
+          {pendingGuide && <WorkGuideHint scope="admin" className="mb-3 max-w-2xl">
+            Pilih Serahkan pada deal yang ingin Anda konfirmasi untuk pelaksanaan.
+          </WorkGuideHint>}
           <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
             {wonAwaitingHandoff.map((lead) => (
               <article key={lead.id} className="flex items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
@@ -267,14 +305,18 @@ export function ClientDeliveryPanel({
                    <p className="mt-1 truncate text-xs text-slate-500">{lead.name} · {lead.opportunityOwner || "Penanggung jawab belum ada"}</p>
                   <p className="mt-2 text-xs font-semibold text-emerald-700">{rupiah(lead.opportunityValue)}</p>
                 </div>
-                 <button type="button" onClick={() => openHandoff(lead)} className={inputButton}><HeartHandshake size={14} /> Serahkan</button>
+                 <button type="button" onClick={() => openHandoff(lead)} className={inputButton}
+                   data-work-guide-target={lead.id === wonAwaitingHandoff[0].id ? "" : undefined}><HeartHandshake size={14} /> Serahkan</button>
               </article>
             ))}
           </div>
         </Panel>
       )}
 
-      <Panel title="Klien & Pelaksanaan" action={`${filteredAccounts.length}/${accounts.length} klien`}>
+      <Panel title="Klien & Pelaksanaan" action={`${filteredAccounts.length}/${accounts.length} klien`} className={guide.context}>
+        {projectGuide && <WorkGuideHint scope="admin" className="mb-4 max-w-3xl">
+          {projectGuide.text}
+        </WorkGuideHint>}
         <div className="mb-5">
           <AdminSearch value={search} onChange={setSearch} placeholder="Cari perusahaan, penanggung jawab, industri, status, atau lokasi…" />
         </div>
@@ -350,7 +392,7 @@ export function ClientDeliveryPanel({
 
                 {selectedProject && (
                   <div className="rounded-xl border border-slate-200 bg-white p-4">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-[10px] font-bold uppercase tracking-wider text-[#D9A441]">Proyek terpilih</p><h4 className="mt-1 text-lg font-bold text-[#0B2C6B]">{selectedProject.programName}</h4><p className="mt-1 text-xs text-slate-500">{selectedProject.deliveryGoal || "Tujuan proyek belum ditetapkan."}</p></div><div className="flex gap-2"><button type="button" onClick={() => openMilestone()} className={secondaryButton}><Plus size={13} /> Milestone</button><button type="button" onClick={() => openProject(selectedProject)} className={secondaryButton}><Pencil size={13} /> Proyek</button></div></div>
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-[10px] font-bold uppercase tracking-wider text-[#D9A441]">Proyek terpilih</p><h4 className="mt-1 text-lg font-bold text-[#0B2C6B]">{selectedProject.programName}</h4><p className="mt-1 text-xs text-slate-500">{selectedProject.deliveryGoal || "Tujuan proyek belum ditetapkan."}</p></div><div className="flex gap-2"><button type="button" onClick={() => openMilestone()} className={secondaryButton}><Plus size={13} /> Milestone</button><button type="button" onClick={() => openProject(selectedProject)} className={secondaryButton} data-work-guide-target={projectGuide?.target === "project" ? "" : undefined}><Pencil size={13} /> Proyek</button></div></div>
                     {(selectedProject.confirmedDeal || selectedProject.engagementId) && (
                       <section aria-label="Kesepakatan proyek" className="mt-4 space-y-3 border-t border-slate-100 pt-4">
                         {selectedProject.confirmedDeal && <>
@@ -373,7 +415,8 @@ export function ClientDeliveryPanel({
                           )}
                         </>}
                         {selectedProject.engagementId && !["completed", "cancelled"].includes(selectedProject.deliveryStage) && (
-                          <a className={secondaryButton} href={`https://ams.binahub.id/admin/assignments?programId=${encodeURIComponent(selectedProject.engagementId)}`}>
+                          <a className={secondaryButton} data-work-guide-target={projectGuide?.target === "ams" ? "" : undefined}
+                            href={`https://ams.binahub.id/admin/assignments?programId=${encodeURIComponent(selectedProject.engagementId)}`}>
                             Buat penugasan di AMS <ExternalLink size={14} aria-hidden="true" />
                           </a>
                         )}
@@ -388,12 +431,15 @@ export function ClientDeliveryPanel({
                       ) : <p className="text-sm leading-6 text-slate-600">Belum ada indikator yang dicatat. Sepakati ukuran keberhasilan dan sumber buktinya bersama klien.</p>}
                       <p className="text-xs leading-5 text-slate-600">Indikator adalah acuan evaluasi, bukan bukti bahwa dampak sudah tercapai.</p>
                       {(!selectedProject.deliveryGoal || !projectSuccessMetrics.length) && (
-                        <button type="button" onClick={() => openProject(selectedProject)} className="inline-flex min-h-11 items-center text-sm font-medium text-[#0B2C6B] underline-offset-4 hover:underline">Lengkapi tujuan & indikator</button>
+                        <button type="button" onClick={() => openProject(selectedProject)}
+                          data-work-guide-target={projectGuide?.target === "goals" ? "" : undefined} className="inline-flex min-h-11 items-center text-sm font-medium text-[#0B2C6B] underline-offset-4 hover:underline">Lengkapi tujuan & indikator</button>
                       )}
                     </section>
                     <div className="mt-5 space-y-3">
                       {!milestones.length ? <p className="text-xs text-slate-500">Belum ada milestone.</p> : milestones.map((item) => (
-                        <button key={item.id} type="button" onClick={() => openMilestone(item)} className="w-full rounded-xl border border-slate-100 bg-slate-50 p-3 text-left hover:border-[#D9A441]">
+                        <button key={item.id} type="button" onClick={() => openMilestone(item)}
+                          data-work-guide-target={projectGuide?.target === "milestone" && item.id === nextMilestone?.id ? "" : undefined}
+                          className="w-full rounded-xl border border-slate-100 bg-slate-50 p-3 text-left hover:border-[#D9A441]">
                           <div className="flex items-center justify-between gap-3"><p className="text-xs font-bold text-slate-800">{item.title}</p><Badge tone={item.status === "blocked" ? "red" : item.status === "completed" ? "green" : "navy"}>{optionLabel(MILESTONE_STATUS, item.status)}</Badge></div>
                           <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-[#0B2C6B]" style={{ width: `${item.progress}%` }} /></div>
                           <p className="mt-2 text-[11px] text-slate-500">{item.owner} · {item.dueDate ? formatDate(item.dueDate) : "tanpa due date"} · {item.progress}%</p>

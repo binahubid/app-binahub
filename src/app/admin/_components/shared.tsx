@@ -606,9 +606,11 @@ export function AdminDrawer({
   );
 }
 
-export function Panel({ title, action, children }: { title: string; action?: string; children: React.ReactNode }) {
+export function Panel({ title, action, children, className = "" }: {
+  title: string; action?: string; children: React.ReactNode; className?: string;
+}) {
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs md:p-6">
+    <section className={`rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs md:p-6 ${className}`}>
       <div className="mb-5 flex items-center justify-between gap-4">
         <h3 className="text-base font-bold tracking-tight text-slate-900">{title}</h3>
         {action && <span className="text-xs font-medium text-slate-400">{action}</span>}

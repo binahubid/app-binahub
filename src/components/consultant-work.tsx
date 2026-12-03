@@ -5,6 +5,8 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, CalendarPlus, CircleAlert, CircleHelp, Download } from "lucide-react";
+import { WorkGuideHint } from "./work-guide";
+import guide from "./work-guide.module.css";
 import { ConfirmDialog } from "@/components/ui";
 import type { MeetingChecklist } from "@/app/admin/_lib/spin-meeting";
 import {
@@ -380,9 +382,15 @@ export function ConsultantWork({ id }: { id: string }) {
   const informational = (!canOperate && next.destination.target !== "assignment")
     || !!r.handoff || r.stage === "lost";
   const nextPriority = next.priority ?? (informational ? "neutral" : "default");
+  const guideScope = session.isAdmin ? "admin" : "consultant";
+  const guideLabel = t("Panduan kerja");
+  const skipLabel = t("Lewati");
+  const waiting = next.destination.target === "email"
+    || (next.destination.target === "delivery" && !next.priority);
   const sentProposal = readyProposals.find((p) => p.status === "sent");
   const handoff = r.handoff;
   const eligibleHandoff = canOperate && r.stage !== "lost" && Boolean(sentProposal);
+  const actionable = !informational && !waiting && !(section === "handoff" && eligibleHandoff);
   const handoffProposal = handoff ? data.proposals.find((p) => p.id === handoff.proposalId) : sentProposal;
 
   return (
@@ -404,17 +412,22 @@ export function ConsultantWork({ id }: { id: string }) {
           onClick={work.reload}
         >{t("Perbarui")}</button>
       </ConsultantHeading>
-      <section className={s.nextStep} data-priority={nextPriority} aria-labelledby="work-next-title">
+      <section className={`${s.nextStep} ${guide.context}`} data-priority={nextPriority} aria-labelledby="work-next-title">
         <div>
           <p className={s.priorityLabel} id="work-next-title">
             {next.priority && <CircleAlert size={16} aria-hidden="true" />}
             {t("Langkah berikutnya")}
           </p>
           <h2>{t(next.status)}</h2>
-          <p className={s.muted}>{t(next.description)}</p>
+          {actionable ? (
+            <WorkGuideHint scope={guideScope} label={guideLabel} skipLabel={skipLabel} className="mt-2"
+              fallback={<p className={s.muted}>{t(next.description)}</p>}>
+              {t(next.description)}
+            </WorkGuideHint>
+          ) : <p className={s.muted}>{t(next.description)}</p>}
         </div>
         <div className={s.nextActions}>
-          <button type="button" className={s.primary} disabled={dirty || busy} onClick={() => move(next.destination)}>
+          <button type="button" className={s.primary} disabled={dirty || busy} data-work-guide-target onClick={() => move(next.destination)}>
             {t(next.label)} <ArrowRight size={16} aria-hidden="true" />
           </button>
           {canSend && eligibleHandoff && !handoff && <button type="button" className={s.button} disabled={dirty || busy}
@@ -1033,7 +1046,7 @@ export function ConsultantWork({ id }: { id: string }) {
         </>
       )}
       {section === "handoff" && (
-        <section className={s.panel} id="work-handoff" tabIndex={-1}>
+        <section className={`${s.panel} ${guide.context}`} id="work-handoff" tabIndex={-1}>
           <h2>{t("Serah terima ke admin")}</h2>
           {handoff ? (
             <>
@@ -1057,9 +1070,14 @@ export function ConsultantWork({ id }: { id: string }) {
             </div>
           )}
           {handoff && session.isAdmin && (
-            <Link className={s.button} href={`/admin/clients?lead=${id}`}>
-              {t("Lanjutkan ke Klien & Pelaksanaan")} <ArrowRight size={16} aria-hidden="true" />
-            </Link>
+            <>
+              <WorkGuideHint scope="admin" label={guideLabel} skipLabel={skipLabel} className="my-3">
+                {t("Tinjau catatan kesepakatan dan lanjutkan ke proyek untuk memeriksa program serta nilai final.")}
+              </WorkGuideHint>
+              <Link className={s.button} data-work-guide-target href={`/admin/clients?lead=${id}`}>
+                {t("Lanjutkan ke Klien & Pelaksanaan")} <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            </>
           )}
           {eligibleHandoff && !handoff && (
             <form
@@ -1082,13 +1100,16 @@ export function ConsultantWork({ id }: { id: string }) {
                 });
               }}
             >
+              <WorkGuideHint scope={guideScope} label={guideLabel} skipLabel={skipLabel}>
+                {t("Catat kesepakatan klien dan arahan pelaksanaan sebelum menyerahkan ke admin.")}
+              </WorkGuideHint>
               <div className={s.field}>
                 <label htmlFor="handoff-note">{t("Kesepakatan klien dan arahan pelaksanaan")}</label>
                 <textarea id="handoff-note" name="note" required maxLength={4000} rows={4} aria-describedby="handoff-hint"
                   placeholder={t("Contoh: Klien menyetujui proposal revisi 2 untuk 32 peserta. Jadwal dan lokasi disepakati. Ibu Rina menjadi PIC. Admin perlu mengonfirmasi dokumen pemesanan.")} />
                 <span id="handoff-hint" className={s.muted}>{t("Catat revisi yang disetujui, ruang lingkup, jadwal, PIC klien, dan hal yang masih perlu dikonfirmasi admin.")}</span>
               </div>
-              <button className={s.primary} disabled={busy}>{t("Tinjau serah terima")}</button>
+              <button className={s.primary} disabled={busy} data-work-guide-target>{t("Tinjau serah terima")}</button>
             </form>
           )}
         </section>

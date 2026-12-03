@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
+import { WorkGuideAccount } from "./work-guide";
 import { supabase } from "@/lib/supabase";
 import { fetchCurrentAuthenticatedRole } from "@/lib/authenticated-role";
 
@@ -12,7 +13,7 @@ const AdminAccessContext = createContext(false);
 export function AdminAuthGate({ children }: { children: React.ReactNode }) {
   const inheritedAccess = useContext(AdminAccessContext);
   const router = useRouter();
-  const [allowed, setAllowed] = useState(inheritedAccess);
+  const [account, setAccount] = useState<string | null>(null);
 
   useEffect(() => {
     if (inheritedAccess) return;
@@ -32,7 +33,7 @@ export function AdminAuthGate({ children }: { children: React.ReactNode }) {
           return;
         }
 
-        if (alive) setAllowed(true);
+        if (alive) setAccount(result.userId);
       } catch {
         if (alive) router.replace("/");
       }
@@ -44,7 +45,7 @@ export function AdminAuthGate({ children }: { children: React.ReactNode }) {
 
   if (inheritedAccess) return <>{children}</>;
 
-  if (!allowed) {
+  if (!account) {
     return (
       <main role="status" aria-live="polite" aria-busy="true" className="flex min-h-screen items-center justify-center bg-[#F5F7FA] text-sm font-semibold text-[#0B2C6B]">
         Memeriksa akses admin...
@@ -52,7 +53,7 @@ export function AdminAuthGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return <AdminAccessContext.Provider value>{children}</AdminAccessContext.Provider>;
+  return <AdminAccessContext.Provider value><WorkGuideAccount.Provider value={account}>{children}</WorkGuideAccount.Provider></AdminAccessContext.Provider>;
 }
 
 interface PermissionGateProps {

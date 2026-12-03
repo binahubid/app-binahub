@@ -1311,3 +1311,19 @@
   .referralShare .homeReferralIcon { display: none; }
   .referralShare { grid-template-columns: minmax(0, 1fr); padding: 16px; }
 }
+
+.settingsShortcut {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--navy);
+}
+.settingsShortcut:hover,
+.settingsShortcut[aria-current="page"] { background: #eef3fa; border-color: #d6e1ef; }
+@media (max-width: 767px) {
+  .topbarLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar .actions { flex-shrink: 0; }
+}

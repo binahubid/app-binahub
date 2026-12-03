@@ -2,6 +2,7 @@ import {cleanup,fireEvent,render,screen} from '@testing-library/react';
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {assessmentDashboard} from '@/test/fixtures/assessment-admin';
 import type {PipelineLeadRecord} from '../_lib/types';
+import { WorkGuideAccount } from "@/components/work-guide";
 import {ClientDeliveryPanel} from './client-delivery-panel';
 import {clientJourneyFixture} from '@/test/fixtures/client-journey';
 afterEach(()=>{cleanup();window.history.replaceState(null,'','/');});
@@ -42,7 +43,7 @@ describe('won opportunity handoff entry',()=>{
   });
   it("confirms selected program values and links the same delivery program from the project", async () => {
     const { data, lead } = clientJourneyFixture();
-    const initial = { ...data, deliveryProjects: [], clientAccounts: [] };
+    const initial: typeof data = { ...data, deliveryProjects: [], clientAccounts: [] };
     const programId = "40000000-0000-4000-8000-000000000001";
     const proposalId = "50000000-0000-4000-8000-000000000001";
     const deal = { proposalId, totalIdr: 26_000_000, additionalValueIdr: 2_000_000,
@@ -54,9 +55,14 @@ describe('won opportunity handoff entry',()=>{
     } }).mockResolvedValueOnce({ result: { account: { id: project.clientAccountId }, project: { id: project.id } } });
     window.history.replaceState(null, "", `/admin/clients?lead=${lead.id}`);
     const refresh = vi.fn().mockResolvedValue(undefined);
-    const view = render(<ClientDeliveryPanel data={initial} onAction={action} onRefresh={refresh} />);
+    const panel = (dashboard: typeof initial) => <WorkGuideAccount.Provider value="test-admin">
+      <ClientDeliveryPanel data={dashboard} onAction={action} onRefresh={refresh} />
+    </WorkGuideAccount.Provider>;
+    const view = render(panel(initial));
     const confirm = await screen.findByRole("button", { name: "Konfirmasi & serahkan" });
     expect(screen.getByText(/Rp\s*37\.000\.000/)).toBeVisible();
+    expect(screen.getByRole("complementary", {name:"Panduan kerja"}))
+      .toHaveTextContent("Periksa program dan nilai final");
     fireEvent.click(screen.getByRole("checkbox", { name: /SS-02/ }));
     fireEvent.change(screen.getByLabelText("Nilai final SS-01 (Rp)"), { target: { value: "" } });
     expect(confirm).toBeDisabled();
@@ -68,7 +74,9 @@ describe('won opportunity handoff entry',()=>{
       leadId: lead.id, confirmation: { proposalId, additionalValueIdr: 2_000_000, items: [{ code: "SS-01", valueIdr: 24_000_000 }] },
     });
     await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
-    view.rerender(<ClientDeliveryPanel data={{ ...data, deliveryProjects: [project] }} onAction={action} onRefresh={refresh} />);
+    view.rerender(panel({ ...initial, clientAccounts: data.clientAccounts!, deliveryProjects: [project] }));
+    expect(screen.getByRole("complementary", {name:"Panduan kerja"}))
+      .toHaveTextContent("Lengkapi tujuan & indikator");
     expect(screen.getByRole("link", { name: "Buat penugasan di AMS" }))
       .toHaveAttribute("href", `https://ams.binahub.id/admin/assignments?programId=${programId}`);
   });

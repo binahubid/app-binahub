@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { HeartHandshake, RefreshCw } from "lucide-react";
+import { WorkGuideHint } from "@/components/work-guide";
+import guide from "@/components/work-guide.module.css";
 import { AdminInput } from "./shared";
 
 type HandoffProposal = {
@@ -101,7 +103,7 @@ export function ClientHandoffForm({
   </>;
 
   return (
-    <form className="space-y-5" onSubmit={handleSubmit}>
+    <form className={`space-y-5 ${guide.context}`} onSubmit={handleSubmit}>
       {loadingError ? (
         <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
           <p>{loadingError}</p>
@@ -120,6 +122,9 @@ export function ClientHandoffForm({
               Diisi dari proposal revisi {proposal.revision}. Centang program yang dibeli dan sesuaikan nilainya dengan kesepakatan klien.
             </p>
           </div>
+          <WorkGuideHint scope="admin">
+            Periksa program dan nilai final sebelum menyimpan serah terima.
+          </WorkGuideHint>
           <div className="divide-y divide-slate-200 rounded-md border border-slate-200">
             {items.map(item => (
               <div key={item.code} className="grid gap-2 px-3 py-3 sm:grid-cols-[1fr_11rem] sm:items-center">
@@ -168,7 +173,7 @@ export function ClientHandoffForm({
           {setupFields}
         </div>
       )}
-      <button type="submit" disabled={saving || !ready} className={buttonClass}>
+      <button type="submit" disabled={saving || !ready} className={buttonClass} data-work-guide-target={proposal && ready ? "" : undefined}>
         {saving ? <RefreshCw size={14} className="animate-spin" aria-hidden="true" /> : <HeartHandshake size={14} aria-hidden="true" />}
         {proposal ? "Konfirmasi & serahkan" : "Buat klien & serahkan"}
       </button>

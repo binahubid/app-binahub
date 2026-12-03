@@ -12,12 +12,14 @@ import {
   BookOpen,
   LogOut,
   ArrowLeft,
+  Settings,
 } from "lucide-react";
 import {
   consultantRequest,
   type ConsultantList,
   type ConsultantSession,
 } from "@/lib/consultant-client";
+import { WorkGuideAccount } from "./work-guide";
 import { supabase } from "@/lib/supabase";
 import s from "./consultant.module.css";
 import { ConsultantLanguageSelect, useConsultantLocale } from "@/components/consultant-language";
@@ -193,6 +195,7 @@ export function ConsultantShell({ children }: { children: React.ReactNode }) {
     );
   return (
     <Session.Provider value={session}>
+      <WorkGuideAccount.Provider value={session.id}>
       <ConsultantReads.Provider value={reads}>
       <ConsultantDirectorySearch.Provider value={[search, setSearch]}>
       <div className={s.shell} lang={locale}>
@@ -255,7 +258,7 @@ export function ConsultantShell({ children }: { children: React.ReactNode }) {
         <div className={s.body}>
           <header className={s.topbar}>
             <span className={s.topbarLabel}>{t(nav.find(item => item.href !== "/konsultan" && pathname.startsWith(item.href))?.label
-              ?? (pathname === "/konsultan" ? "Beranda" : "Portal Konsultan"))}</span>
+              ?? (pathname === "/konsultan" ? "Beranda" : pathname === "/konsultan/settings" ? "Pengaturan" : "Portal Konsultan"))}</span>
             <div className={s.actions}>
               <span className={s.topbarAccount}>{session.name}</span>
               <a href={amsOrigin + "/dashboard"} className={s.amsBackMobile}
@@ -263,6 +266,10 @@ export function ConsultantShell({ children }: { children: React.ReactNode }) {
                 <ArrowLeft size={15} aria-hidden="true" /> AMS
               </a>
               <ConsultantLanguageSelect />
+              <Link className={s.settingsShortcut} href="/konsultan/settings" aria-label={t("Pengaturan")}
+                aria-current={pathname === "/konsultan/settings" ? "page" : undefined} title={t("Pengaturan")}>
+                <Settings size={18} aria-hidden="true" />
+              </Link>
               <button
                 className={s.mobileAccount}
                 aria-label={t("Keluar dari Portal Konsultan")}
@@ -280,6 +287,7 @@ export function ConsultantShell({ children }: { children: React.ReactNode }) {
       </div>
       </ConsultantDirectorySearch.Provider>
       </ConsultantReads.Provider>
+      </WorkGuideAccount.Provider>
     </Session.Provider>
   );
 }

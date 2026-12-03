@@ -146,6 +146,7 @@ try {
     let sessionChecks = 0, defaultReads = 0;
     let personalReads = 0, checklistRevision = 1, answers = {};
     let recommendation;
+    let preparation = null;
     let suggestionsFromCatalog = false;
     const requests = [];
     const pageErrors = [],
@@ -327,9 +328,10 @@ try {
           });
         if (body.action === "complete_task") tasks[0].status = "completed";
         if (body.action === "cancel_message") messages[0].status = "cancelled";
+        if (body.action === "delivery_preparation") preparation = body.preparation;
         if (body.action === "handoff") {
           local.stage = "won";
-          local.handoff = { note: body.note, requestedAt: date, proposalId: proposals.find((proposal) => proposal.status === "sent")?.id };
+          local.handoff = { note: body.note, requestedAt: date, proposalId: proposal, delivery: preparation, outcomes: body.outcomes };
         }
         if (path.endsWith("/meeting")) {
           current.checklistStatus = body.status;
@@ -387,11 +389,17 @@ try {
       return reply({
         record: current,
         initialRecommendation: read ? undefined : recommendation,
+        deliveryDraft: read ? undefined : {
+          goal: "Perkuat koordinasi antar tim",
+          goalAgreed: false,
+          indicators: [{ text: "Contoh penerapan hasil lokakarya", agreed: false }],
+        },
         proposalDefaults: read ? undefined : { people: 50, participants: 50, days: 2, venue: "indoor", location: "Jakarta", spiritualOptIn: false },
         bookingUrl: read ? undefined : "https://cal.com/binahub/konsultasi",
         workspace: {
           version: current.version,
           checklist_revision: checklistRevision,
+          delivery_preparation: read ? null : preparation,
           source_id: null,
         },
         tasks: read ? [] : tasks,
@@ -500,7 +508,7 @@ try {
     const detailNav = page.getByRole("navigation", { name: "Detail peluang" });
     await detailNav.waitFor();
     await expect(detailNav.getByRole("button").last()).toHaveText("Serah terima");
-    await expect(detailNav.getByRole("button")).toHaveCount(5);
+    await expect(detailNav.getByRole("button")).toHaveCount(6);
     const initialDetailReads = requests.filter(([method, path]) => method === "GET" && path === `/api/konsultan/${lead}`).length;
     assert.equal(initialDetailReads, 1, "The warmed priority detail must serve the first visit with one API read");
     if (width === 1440) {
@@ -693,7 +701,36 @@ try {
     await page.getByRole("button", { name: "Perbarui", exact: true }).click();
     await nextStep.getByRole("heading", { name: "Proposal sudah dikirim" }).waitFor();
     await expect(workGuide).toHaveCount(0);
-    await nextStep.getByRole("button", { name: "Klien sudah setuju?" }).click();
+    await detailNav.getByRole("button", { name: "Serah terima", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Tinjau serah terima" })).toHaveCount(0);
+    await nextStep.getByRole("button", { name: "Siapkan kesepakatan pelaksanaan" }).click();
+    const prep = page.locator("#work-preparation");
+    await prep.getByRole("button", { name: "Tambah tahap atau pertemuan" }).click();
+    await prep.getByLabel("Nama tahap 1").fill("Tinjau kebutuhan secara daring");
+    await prep.getByLabel("Jenis tahap").first().selectOption("online");
+    await prep.getByLabel("Jadwal tahap (WIB)").first().fill("2099-01-02T10:00");
+    await prep.getByLabel("Lokasi atau tautan pertemuan").first().fill("https://meeting.example.invalid/online");
+    await prep.getByLabel("Hasil atau catatan tahap").first().fill("Klien menyetujui lingkup lokakarya.");
+    await expect(prep.getByRole("link", { name: "Buka tautan pertemuan" })).toHaveAttribute("href", "https://meeting.example.invalid/online");
+    await prep.getByRole("button", { name: "Tambah tahap atau pertemuan" }).click();
+    await prep.getByLabel("Nama tahap 2").fill("Tinjau lokasi");
+    await prep.getByLabel("Jenis tahap").nth(1).selectOption("offline");
+    await prep.getByLabel("Jadwal tahap (WIB)").nth(1).fill("2099-01-04T13:00");
+    await prep.getByLabel("Lokasi atau tautan pertemuan").nth(1).fill("Jakarta");
+    await prep.getByLabel("Tanggal mulai pelaksanaan").fill("2099-01-20");
+    await prep.getByLabel("Tanggal akhir pelaksanaan").fill("2099-01-21");
+    await prep.getByLabel("Lokasi atau platform pelaksanaan").fill("Jakarta");
+    await prep.getByLabel("PIC klien").fill("Rina");
+    await prep.getByLabel("Ruang lingkup yang disepakati").fill("Lokakarya dan refleksi untuk 50 peserta");
+    await prep.getByRole("checkbox", { name: /Klien sudah menyetujui/ }).check();
+    await prep.getByRole("button", { name: "Simpan persiapan deal" }).click();
+    await nextStep.getByRole("heading", { name: "Pelaksanaan sudah disepakati" }).waitFor();
+    await expect(workGuide).toContainText("Tinjau tujuan dan indikator");
+    assert.equal(preparation.proposalId, proposal);
+    assert.deepEqual(preparation.steps.map(step => step.mode), ["online", "offline"]);
+    assert.equal(preparation.steps[0].date, "2099-01-02T10:00:00+07:00");
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await nextStep.getByRole("button", { name: "Siapkan serah terima" }).click();
     await expect(detailNav.getByRole("button", { name: "Serah terima", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#work-handoff").getByText(/SS-01 · Program Kepemimpinan/)).toBeVisible();
     await expect(page.locator("#work-handoff").getByText(/Nilai proposal Rp56\.000\.000/)).toBeVisible();
@@ -701,11 +738,20 @@ try {
     await handoffNote.fill("Klien menyepakati pelaksanaan di Jakarta.");
     await expect(handoffNote).toBeFocused();
     await expect(workGuide).toContainText("Catat kesepakatan klien");
+    await expect(page.getByLabel("Tujuan pelaksanaan")).toHaveValue("Perkuat koordinasi antar tim");
+    await expect(page.getByLabel("Indikator keberhasilan 1")).toHaveValue("Contoh penerapan hasil lokakarya");
+    await page.getByLabel("Tujuan pelaksanaan").fill("Perkuat koordinasi lintas divisi");
+    await page.getByRole("checkbox", { name: "Tujuan disepakati klien" }).check();
     await page.getByRole("button", { name: "Tinjau serah terima" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Serahkan ke admin" }).click();
     await nextStep.getByRole("heading", { name: "Serah terima tercatat" }).waitFor();
     await expect(workGuide).toHaveCount(0);
     await expect(page.locator("#work-handoff").getByText("Klien menyepakati pelaksanaan di Jakarta.", { exact: true })).toBeVisible();
+    await expect(page.locator("#work-handoff").getByText("Konfirmasi saat pertemuan awal")).toBeVisible();
+    assert.deepEqual(writes.find(write => write.action === "handoff")?.outcomes, {
+      goal: "Perkuat koordinasi lintas divisi", goalAgreed: true,
+      indicators: [{ text: "Contoh penerapan hasil lokakarya", agreed: false }],
+    });
     await expect(nextStep).toHaveAttribute("data-priority", "neutral");
     assert.equal(await detailNav.locator("button[aria-describedby]").count(), 0);
     checks++;
@@ -737,6 +783,7 @@ try {
     assert.equal(await schedule.getByRole("link", { name: "Jadwalkan di Cal.com" }).count(), 0,
       "Closed opportunities must not offer a new booking");
     local.handoff = null;
+    preparation = null;
     local.stage = "consultation";
     await Promise.all([
       page.waitForResponse(response => new URL(response.url()).pathname === `/api/konsultan/${lead}`),

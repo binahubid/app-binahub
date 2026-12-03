@@ -11,6 +11,27 @@ export type ConsultantOrigin = {
   label: string;
   status: "recorded" | "unrecorded" | "unavailable";
 };
+export type DeliveryBrief = {
+  startDate: string | null;
+  endDate: string | null;
+  format: "online" | "offline" | "hybrid";
+  location: string;
+  pic: string;
+  scope: string;
+};
+
+export type DeliveryPreparation = DeliveryBrief & {
+  proposalId: string | null;
+  confirmed: boolean;
+  steps: { id: string; title: string; mode: "custom" | "online" | "offline"; date: string | null; place: string; note?: string; done: boolean }[];
+};
+
+export type DeliveryOutcomes = {
+  goal: string;
+  goalAgreed: boolean;
+  indicators: { text: string; agreed: boolean }[];
+};
+
 export type ConsultantLead = {
   id: string;
   name: string;
@@ -24,7 +45,7 @@ export type ConsultantLead = {
   version: number;
   assignmentRevision: number;
   checklistStatus: string;
-  handoff: { note: string; requestedAt: string; proposalId?: string } | null;
+  handoff: { note: string; requestedAt: string; proposalId?: string; delivery?: DeliveryPreparation; outcomes?: DeliveryOutcomes } | null;
   updatedAt: string;
   nextAction: string | null;
   nextActionDueAt: string | null;
@@ -142,6 +163,7 @@ export type ConsultantDetail = {
   initialRecommendation?: InitialRecommendation | null;
   recommendationUnavailable?: boolean;
   bookingUrl?: string;
+  deliveryDraft?: DeliveryOutcomes;
   proposalDefaults?: {
     participants?: number;
     days?: number;
@@ -153,6 +175,7 @@ export type ConsultantDetail = {
     source_id: string | null;
     version: number;
     checklist_revision: number;
+    delivery_preparation?: DeliveryPreparation | null;
   } | null;
   tasks: Task[];
   proposals: Proposal[];

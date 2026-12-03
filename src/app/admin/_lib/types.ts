@@ -355,6 +355,8 @@ export type DeliveryProjectRecord = {
   initialHandoff: boolean;
   handoffApprovedBy: string | null;
   handoffApprovedAt: string | null;
+  deliveryBrief?: import("@/lib/consultant-client").DeliveryBrief | null;
+  kickoffReview?: { goal: boolean; indicators: string[] } | null;
   confirmedDeal?: {
     proposalId: string;
     totalIdr: number;

@@ -80,6 +80,33 @@ describe('won opportunity handoff entry',()=>{
     expect(screen.getByRole("link", { name: "Buat penugasan di AMS" }))
       .toHaveAttribute("href", `https://ams.binahub.id/admin/assignments?programId=${programId}`);
   });
+  it("shows the consultant agreement and only confirms kickoff when admin checks it", async () => {
+    const { data } = clientJourneyFixture();
+    const project = data.deliveryProjects![0];
+    project.startDate = "2026-12-14";
+    project.endDate = "2026-12-15";
+    project.deliveryBrief = {
+      startDate: project.startDate, endDate: project.endDate, format: "offline",
+      location: "Jakarta", pic: "Rina", scope: "Lokakarya dua hari",
+    };
+    project.deliveryGoal = "Perkuat koordinasi";
+    project.successMetrics = ["Observasi atasan"];
+    project.kickoffReview = { goal: false, indicators: project.successMetrics };
+    const action = vi.fn().mockResolvedValue({});
+    render(<ClientDeliveryPanel data={data} onAction={action} onRefresh={vi.fn()} />);
+    expect(screen.getByText("14 Desember 2026 – 15 Desember 2026")).toBeVisible();
+    expect(screen.getByText("Lokakarya dua hari")).toBeVisible();
+    expect(screen.getByText("Konfirmasi saat pertemuan awal")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /^Proyek$/ }));
+    expect(screen.getByLabelText("Tujuan pelaksanaan")).toHaveValue("Perkuat koordinasi");
+    const checkbox = screen.getByRole("checkbox", { name: "Tujuan dan indikator sudah dikonfirmasi bersama klien" });
+    expect(checkbox).not.toBeChecked();
+    fireEvent.click(checkbox);
+    fireEvent.click(screen.getByRole("button", { name: "Simpan proyek" }));
+    expect(JSON.parse(action.mock.calls[0][1].body)).toMatchObject({
+      payload: { projectId: project.id, confirmKickoff: true, successMetrics: ["Observasi atasan"] },
+    });
+  });
   it('never opens a handoff for a lead that has not won',()=>{
     const data={...assessmentDashboard([]),pipelineLeads:[{id:'open-1',opportunityStage:'proposal'} as PipelineLeadRecord]};
     window.history.replaceState(null,'','/admin/clients?lead=open-1');

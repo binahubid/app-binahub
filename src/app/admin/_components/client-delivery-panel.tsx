@@ -28,6 +28,7 @@ import { AssessmentBrief, ClientJourneyContext } from "./client-journey";
 import guide from "@/components/work-guide.module.css";
 import { WorkGuideHint } from "@/components/work-guide";
 import { ClientHandoffForm } from "./client-handoff-form";
+import { DeliveryAgreementSummary } from "./delivery-agreement-summary";
 import {
   AdminInput,
   AdminModal,
@@ -46,6 +47,9 @@ function nextDeliveryGuide(project: DeliveryProjectRecord, hasMetrics: boolean, 
   if (["completed", "cancelled", "on_hold"].includes(stage)) return null;
   if ((!project.deliveryGoal || !hasMetrics) && ["handoff", "kickoff", "planning"].includes(stage)) {
     return { target: "goals", text: "Periksa nilai yang tercatat, lalu klik Lengkapi tujuan & indikator untuk mencatat hasil yang disepakati dengan klien." };
+  }
+  if (project.kickoffReview && ["handoff", "kickoff", "planning"].includes(stage)) {
+    return { target: "project", text: "Bahas tujuan dan indikator yang ditandai bersama klien pada pertemuan awal. Setelah disepakati, buka Proyek dan simpan konfirmasinya." };
   }
   if (stage === "handoff") {
     return { target: "project", text: "Setelah jadwal awal disepakati, buka Proyek dan simpan tahap Pertemuan awal." };
@@ -141,7 +145,7 @@ export function ClientDeliveryPanel({
 
   const [accountForm, setAccountForm] = useState({ status: "onboarding", commercialOwner: "", deliveryOwner: "", nextReviewAt: "", renewalDate: "", retainStatus: "monitoring", notes: "", changeReason: "" });
   const [stakeholderForm, setStakeholderForm] = useState({ name: "", email: "", phone: "", roleTitle: "", department: "", relationshipRole: "pic", isPrimary: false, active: true, notes: "" });
-  const [projectForm, setProjectForm] = useState({ deliveryStage: "handoff", deliveryOwner: "", startDate: "", endDate: "", deliveryGoal: "", successMetrics: "", riskLevel: "low", riskSummary: "", note: "" });
+  const [projectForm, setProjectForm] = useState({ deliveryStage: "handoff", deliveryOwner: "", startDate: "", endDate: "", deliveryGoal: "", successMetrics: "", riskLevel: "low", riskSummary: "", note: "", confirmKickoff: false });
   const [milestoneForm, setMilestoneForm] = useState({ title: "", description: "", owner: "", dueDate: "", status: "planned", progress: "0", weight: "0", blockerReason: "" });
   const [healthForm, setHealthForm] = useState({ deliveryScore: "3", engagementScore: "3", sentimentScore: "3", commercialScore: "3", riskLevel: "watch", riskReasons: "", notes: "", nextAction: "", nextActionDueAt: "" });
   const [retentionForm, setRetentionForm] = useState({ opportunityType: "repeat", status: "identified", owner: "", estimatedValue: "", expectedCloseDate: "", nextAction: "", nextActionDueAt: "", lostReason: "", humanApproved: false, approvalNote: "", moduleNotes: "" });
@@ -241,6 +245,7 @@ export function ClientDeliveryPanel({
       riskLevel: project.riskLevel,
       riskSummary: project.riskSummary || "",
       note: "",
+      confirmKickoff: false,
     });
     setModal("project");
   };
@@ -422,6 +427,11 @@ export function ClientDeliveryPanel({
                         )}
                       </section>
                     )}
+                    {selectedProject.deliveryBrief && (
+                      <div className="mt-4">
+                        <DeliveryAgreementSummary brief={{ ...selectedProject.deliveryBrief, startDate: selectedProject.startDate, endDate: selectedProject.endDate }} />
+                      </div>
+                    )}
                     <section aria-label="Indikator keberhasilan proyek" className="mt-4 space-y-2 border-t border-slate-100 pt-4">
                       <h5 className="text-sm font-semibold text-slate-900">Indikator keberhasilan</h5>
                       {projectSuccessMetrics.length ? (
@@ -430,6 +440,15 @@ export function ClientDeliveryPanel({
                         </ul>
                       ) : <p className="text-sm leading-6 text-slate-600">Belum ada indikator yang dicatat. Sepakati ukuran keberhasilan dan sumber buktinya bersama klien.</p>}
                       <p className="text-xs leading-5 text-slate-600">Indikator adalah acuan evaluasi, bukan bukti bahwa dampak sudah tercapai.</p>
+                      {selectedProject.kickoffReview && (
+                        <div className="rounded-md bg-amber-50 p-3 text-sm leading-6 text-amber-950">
+                          <p className="font-semibold">Konfirmasi saat pertemuan awal</p>
+                          <ul className="list-disc pl-5">
+                            {selectedProject.kickoffReview.goal && <li>Tujuan pelaksanaan</li>}
+                            {selectedProject.kickoffReview.indicators.map(indicator => <li key={indicator}>{indicator}</li>)}
+                          </ul>
+                        </div>
+                      )}
                       {(!selectedProject.deliveryGoal || !projectSuccessMetrics.length) && (
                         <button type="button" onClick={() => openProject(selectedProject)}
                           data-work-guide-target={projectGuide?.target === "goals" ? "" : undefined} className="inline-flex min-h-11 items-center text-sm font-medium text-[#0B2C6B] underline-offset-4 hover:underline">Lengkapi tujuan & indikator</button>
@@ -499,7 +518,12 @@ export function ClientDeliveryPanel({
 
           {modal === "stakeholder" && selectedAccount && <div className="space-y-4"><div className="grid gap-4 md:grid-cols-2"><AdminInput label="Nama" value={stakeholderForm.name} onChange={(value) => setStakeholderForm((form) => ({ ...form, name: value }))} /><AdminInput label="Email" type="email" value={stakeholderForm.email} onChange={(value) => setStakeholderForm((form) => ({ ...form, email: value }))} /><AdminInput label="Telepon" value={stakeholderForm.phone} onChange={(value) => setStakeholderForm((form) => ({ ...form, phone: value }))} /><AdminInput label="Jabatan" value={stakeholderForm.roleTitle} onChange={(value) => setStakeholderForm((form) => ({ ...form, roleTitle: value }))} /><AdminInput label="Departemen" value={stakeholderForm.department} onChange={(value) => setStakeholderForm((form) => ({ ...form, department: value }))} /><label><FieldLabel label="Peran relasi" /><AdminSelect value={stakeholderForm.relationshipRole} onChange={(value) => setStakeholderForm((form) => ({ ...form, relationshipRole: value }))} options={STAKEHOLDER_ROLE} /></label></div><div className="flex flex-wrap gap-4"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={stakeholderForm.isPrimary} onChange={(event) => setStakeholderForm((form) => ({ ...form, isPrimary: event.target.checked, active: event.target.checked ? true : form.active }))} /> Stakeholder utama</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={stakeholderForm.active} onChange={(event) => setStakeholderForm((form) => ({ ...form, active: event.target.checked }))} /> Aktif</label></div><AdminTextarea label="Catatan" value={stakeholderForm.notes} onChange={(value) => setStakeholderForm((form) => ({ ...form, notes: value }))} /><button type="button" disabled={saving || stakeholderForm.name.length < 2} onClick={() => execute(async () => { await onAction("/api/admin/client-delivery/stakeholders", { method: "POST", body: JSON.stringify({ id: editStakeholder?.id || null, clientAccountId: selectedAccount.id, ...stakeholderForm, email: stakeholderForm.email || null }) }); })} className={inputButton}>Simpan stakeholder</button></div>}
 
-          {modal === "project" && selectedProject && <div className="space-y-4"><div className="grid gap-4 md:grid-cols-2"><label><FieldLabel label="Tahap pelaksanaan" /><AdminSelect value={projectForm.deliveryStage} onChange={(value) => setProjectForm((form) => ({ ...form, deliveryStage: value }))} options={DELIVERY_STAGE} /></label><label><FieldLabel label="Tingkat risiko" /><AdminSelect value={projectForm.riskLevel} onChange={(value) => setProjectForm((form) => ({ ...form, riskLevel: value }))} options={RISK_LEVEL} /></label><AdminInput label="Penanggung jawab pelaksanaan" type="email" value={projectForm.deliveryOwner} onChange={(value) => setProjectForm((form) => ({ ...form, deliveryOwner: value }))} /><div /><AdminInput label="Tanggal mulai" type="date" value={projectForm.startDate} onChange={(value) => setProjectForm((form) => ({ ...form, startDate: value }))} /><AdminInput label="Tanggal selesai" type="date" value={projectForm.endDate} onChange={(value) => setProjectForm((form) => ({ ...form, endDate: value }))} /></div><AdminTextarea label="Tujuan pelaksanaan" value={projectForm.deliveryGoal} onChange={(value) => setProjectForm((form) => ({ ...form, deliveryGoal: value }))} /><AdminTextarea label="Indikator keberhasilan" help="Satu indikator per baris." value={projectForm.successMetrics} onChange={(value) => setProjectForm((form) => ({ ...form, successMetrics: value }))} /><AdminTextarea label="Ringkasan risiko" value={projectForm.riskSummary} onChange={(value) => setProjectForm((form) => ({ ...form, riskSummary: value }))} /><AdminTextarea label="Catatan perubahan" value={projectForm.note} onChange={(value) => setProjectForm((form) => ({ ...form, note: value }))} /><button type="button" disabled={saving} onClick={() => execute(async () => { await onAction("/api/admin/client-delivery", { method: "PATCH", body: JSON.stringify({ action: "project", payload: { projectId: selectedProject.id, ...projectForm, startDate: projectForm.startDate || null, endDate: projectForm.endDate || null, deliveryGoal: projectForm.deliveryGoal || null, successMetrics: projectForm.successMetrics.split(/\r?\n/).map((item) => item.trim()).filter(Boolean), riskSummary: projectForm.riskSummary || null, note: projectForm.note || null } }) }); })} className={inputButton}>Simpan proyek</button></div>}
+          {modal === "project" && selectedProject && <div className="space-y-4"><div className="grid gap-4 md:grid-cols-2"><label><FieldLabel label="Tahap pelaksanaan" /><AdminSelect value={projectForm.deliveryStage} onChange={(value) => setProjectForm((form) => ({ ...form, deliveryStage: value }))} options={DELIVERY_STAGE} /></label><label><FieldLabel label="Tingkat risiko" /><AdminSelect value={projectForm.riskLevel} onChange={(value) => setProjectForm((form) => ({ ...form, riskLevel: value }))} options={RISK_LEVEL} /></label><AdminInput label="Penanggung jawab pelaksanaan" type="email" value={projectForm.deliveryOwner} onChange={(value) => setProjectForm((form) => ({ ...form, deliveryOwner: value }))} /><div /><AdminInput label="Tanggal mulai" type="date" value={projectForm.startDate} onChange={(value) => setProjectForm((form) => ({ ...form, startDate: value }))} /><AdminInput label="Tanggal selesai" type="date" value={projectForm.endDate} onChange={(value) => setProjectForm((form) => ({ ...form, endDate: value }))} /></div><AdminTextarea label="Tujuan pelaksanaan" value={projectForm.deliveryGoal} onChange={(value) => setProjectForm((form) => ({ ...form, deliveryGoal: value }))} /><AdminTextarea label="Indikator keberhasilan" help="Satu indikator per baris." value={projectForm.successMetrics} onChange={(value) => setProjectForm((form) => ({ ...form, successMetrics: value }))} /><AdminTextarea label="Ringkasan risiko" value={projectForm.riskSummary} onChange={(value) => setProjectForm((form) => ({ ...form, riskSummary: value }))} />{selectedProject.kickoffReview && (
+            <label className="flex items-start gap-2 rounded-md bg-amber-50 p-3 text-sm leading-6 text-amber-950">
+              <input type="checkbox" className="mt-1" checked={projectForm.confirmKickoff} onChange={event => setProjectForm(form => ({ ...form, confirmKickoff: event.target.checked }))} />
+              Tujuan dan indikator sudah dikonfirmasi bersama klien
+            </label>
+          )}<AdminTextarea label="Catatan perubahan" value={projectForm.note} onChange={(value) => setProjectForm((form) => ({ ...form, note: value }))} /><button type="button" disabled={saving} onClick={() => execute(async () => { await onAction("/api/admin/client-delivery", { method: "PATCH", body: JSON.stringify({ action: "project", payload: { projectId: selectedProject.id, ...projectForm, startDate: projectForm.startDate || null, endDate: projectForm.endDate || null, deliveryGoal: projectForm.deliveryGoal || null, successMetrics: projectForm.successMetrics.split(/\r?\n/).map((item) => item.trim()).filter(Boolean), riskSummary: projectForm.riskSummary || null, note: projectForm.note || null } }) }); })} className={inputButton}>Simpan proyek</button></div>}
 
           {modal === "milestone" && selectedProject && <div className="space-y-4"><div className="grid gap-4 md:grid-cols-2"><AdminInput label="Judul milestone" value={milestoneForm.title} onChange={(value) => setMilestoneForm((form) => ({ ...form, title: value }))} /><AdminInput label="Penanggung jawab" type="email" value={milestoneForm.owner} onChange={(value) => setMilestoneForm((form) => ({ ...form, owner: value }))} /><AdminInput label="Tenggat" type="date" value={milestoneForm.dueDate} onChange={(value) => setMilestoneForm((form) => ({ ...form, dueDate: value }))} /><label><FieldLabel label="Status" /><AdminSelect value={milestoneForm.status} onChange={(value) => setMilestoneForm((form) => ({ ...form, status: value }))} options={MILESTONE_STATUS} /></label><AdminInput label="Kemajuan (%)" type="number" value={milestoneForm.progress} onChange={(value) => setMilestoneForm((form) => ({ ...form, progress: value }))} /><AdminInput label="Bobot (%)" type="number" value={milestoneForm.weight} onChange={(value) => setMilestoneForm((form) => ({ ...form, weight: value }))} /></div><AdminTextarea label="Deskripsi" value={milestoneForm.description} onChange={(value) => setMilestoneForm((form) => ({ ...form, description: value }))} /><AdminTextarea label="Alasan hambatan" help="Wajib ketika status terhambat." value={milestoneForm.blockerReason} onChange={(value) => setMilestoneForm((form) => ({ ...form, blockerReason: value }))} /><button type="button" disabled={saving || milestoneForm.title.length < 2 || !milestoneForm.owner} onClick={() => execute(async () => { await onAction("/api/admin/client-delivery/milestones", { method: "POST", body: JSON.stringify({ id: editMilestone?.id || null, projectId: selectedProject.id, ...milestoneForm, description: milestoneForm.description || null, dueDate: milestoneForm.dueDate || null, progress: Number(milestoneForm.progress), weight: Number(milestoneForm.weight), blockerReason: milestoneForm.blockerReason || null }) }); })} className={inputButton}>Simpan milestone</button></div>}
 

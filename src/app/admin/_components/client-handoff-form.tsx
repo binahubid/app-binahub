@@ -4,12 +4,16 @@ import { useEffect, useState, type FormEvent } from "react";
 import { HeartHandshake, RefreshCw } from "lucide-react";
 import { WorkGuideHint } from "@/components/work-guide";
 import guide from "@/components/work-guide.module.css";
+import type { DeliveryBrief, DeliveryOutcomes } from "@/lib/consultant-client";
+import { DeliveryAgreementSummary } from "./delivery-agreement-summary";
 import { AdminInput } from "./shared";
 
 type HandoffProposal = {
   id: string;
   revision: number;
   additionalValueIdr: number | null;
+  delivery?: DeliveryBrief | null;
+  outcomes?: DeliveryOutcomes | null;
   items: { code: string; name: string; total: number | null }[];
 };
 
@@ -104,6 +108,18 @@ export function ClientHandoffForm({
 
   return (
     <form className={`space-y-5 ${guide.context}`} onSubmit={handleSubmit}>
+      {proposal?.delivery && <DeliveryAgreementSummary brief={proposal.delivery} />}
+      {proposal?.outcomes && (
+        <section aria-label="Tujuan dan indikator dari konsultan" className="space-y-2 rounded-md border border-slate-200 p-4 text-sm leading-6">
+          <h3 className="font-semibold text-slate-950">Tujuan dan indikator dari konsultan</h3>
+          <p>{proposal.outcomes.goal} {!proposal.outcomes.goalAgreed && <span className="font-medium text-amber-900">· Konfirmasi saat pertemuan awal</span>}</p>
+          <ul className="list-disc space-y-1 pl-5">
+            {proposal.outcomes.indicators.map(indicator => (
+              <li key={indicator.text}>{indicator.text} {!indicator.agreed && <span className="font-medium text-amber-900">· Konfirmasi saat pertemuan awal</span>}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       {loadingError ? (
         <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
           <p>{loadingError}</p>

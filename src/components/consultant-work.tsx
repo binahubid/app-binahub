@@ -7,6 +7,7 @@ import { Fragment, useCallback, useContext, useEffect, useRef, useState, type Fo
 import { ArrowLeft, ArrowRight, CalendarPlus, CircleAlert, CircleHelp, Download } from "lucide-react";
 import { WorkGuideHint } from "./work-guide";
 import guide from "./work-guide.module.css";
+import { DeliveryOutcomesFields, DeliveryPreparationForm } from "./consultant-delivery-preparation";
 import { ConfirmDialog } from "@/components/ui";
 import type { MeetingChecklist } from "@/app/admin/_lib/spin-meeting";
 import {
@@ -59,6 +60,7 @@ const events: Record<string, string> = {
   stage_changed: "Tahap diperbarui",
   consultant_message_cancelled: "Email dibatalkan",
   consultation_handoff: "Serah terima",
+  delivery_agreement_saved: "Kesepakatan pelaksanaan disimpan",
   consultant_replacement_requested: "Permintaan pengganti",
   consultant_proposal_created: "Draf proposal dibuat",
   consultant_message_queued: "Email dijadwalkan",
@@ -389,7 +391,10 @@ export function ConsultantWork({ id }: { id: string }) {
     || (next.destination.target === "delivery" && !next.priority);
   const sentProposal = readyProposals.find((p) => p.status === "sent");
   const handoff = r.handoff;
-  const eligibleHandoff = canOperate && r.stage !== "lost" && Boolean(sentProposal);
+  const preparation = data.workspace?.delivery_preparation;
+  const canPrepare = canOperate && r.stage !== "lost" && !handoff;
+  const eligibleHandoff = canPrepare && Boolean(sentProposal && preparation?.confirmed && preparation.proposalId === sentProposal.id);
+  const brief = handoff?.delivery ?? (eligibleHandoff ? preparation : null);
   const actionable = !informational && !waiting && !(section === "handoff" && eligibleHandoff);
   const handoffProposal = handoff ? data.proposals.find((p) => p.id === handoff.proposalId) : sentProposal;
 
@@ -430,8 +435,9 @@ export function ConsultantWork({ id }: { id: string }) {
           <button type="button" className={s.primary} disabled={dirty || busy} data-work-guide-target onClick={() => move(next.destination)}>
             {t(next.label)} <ArrowRight size={16} aria-hidden="true" />
           </button>
-          {canSend && eligibleHandoff && !handoff && <button type="button" className={s.button} disabled={dirty || busy}
-            onClick={() => move({ section: "handoff", target: "handoff" })}>{t("Klien sudah setuju?")}</button>}
+          {canPrepare && sentProposal && !eligibleHandoff && next.destination.section !== "preparation" && section !== "preparation" &&
+            <button type="button" className={s.button} disabled={dirty || busy}
+              onClick={() => move({ section: "preparation", target: "preparation" })}>{t("Siapkan kesepakatan pelaksanaan")}</button>}
         </div>
       </section>
       <ConsultantContext record={r} />
@@ -471,7 +477,7 @@ export function ConsultantWork({ id }: { id: string }) {
           );
         })}
       </nav>
-      {dirty && <p className={s.muted} role="status">{t("Simpan perubahan checklist untuk berpindah bagian.")}</p>}
+      {dirty && <p className={s.muted} role="status">{t(section === "meeting" ? "Simpan perubahan checklist untuk berpindah bagian." : "Simpan atau batalkan perubahan untuk berpindah bagian.")}</p>}
       {error && (
         <p className={s.error} role="alert">
           {t(error)}
@@ -523,7 +529,7 @@ export function ConsultantWork({ id }: { id: string }) {
                   }
                 >
                   <label className={s.field}>{t("Ubah tahap")}<select name="stage" defaultValue={r.stage} key={r.stage}>
-                      {Object.entries(stageLabels).map(([v, label]) => (
+                      {Object.entries(stageLabels).filter(([v]) => v !== "won" || r.stage === "won").map(([v, label]) => (
                         <option key={v} value={v}>
                           {t(label)}
                         </option>
@@ -1045,6 +1051,27 @@ export function ConsultantWork({ id }: { id: string }) {
           </section>
         </>
       )}
+      {section === "preparation" && (
+        <section className={s.panel} id="work-preparation" tabIndex={-1}>
+          <h2>{t("Persiapan deal")}</h2>
+          {canPrepare || preparation ? (
+            <DeliveryPreparationForm
+              key={String(data.workspace?.version) + ":" + (sentProposal?.id ?? "")}
+              saved={preparation}
+              proposal={sentProposal}
+              editable={canPrepare}
+              busy={busy}
+              dirty={dirty}
+              onDirty={setDirty}
+              bookingUrl={canSend ? data.bookingUrl : undefined}
+              onSave={value => void run(async () => {
+                await save("delivery_preparation", { preparation: value });
+                setDirty(false);
+              }, "Persiapan deal tersimpan.")}
+            />
+          ) : <p className={s.muted}>{t("Belum ada persiapan deal yang tercatat.")}</p>}
+        </section>
+      )}
       {section === "handoff" && (
         <section className={`${s.panel} ${guide.context}`} id="work-handoff" tabIndex={-1}>
           <h2>{t("Serah terima ke admin")}</h2>
@@ -1054,7 +1081,30 @@ export function ConsultantWork({ id }: { id: string }) {
               <p className="mt-2 whitespace-pre-line">{handoff.note}</p>
             </>
           ) : (
-            <p className={s.muted}>{t("Tersedia setelah proposal dikirim dan klien menyepakati program.")}</p>
+            <p className={s.muted}>{eligibleHandoff
+              ? t("Jadwal dan detail pelaksanaan sudah disepakati.")
+              : t("Tersedia setelah proposal dikirim serta detail dan tanggal pelaksanaan disepakati.")}</p>
+          )}
+          {!handoff && !eligibleHandoff && canPrepare && (
+            <button type="button" className={s.button} onClick={() => move({ section: "preparation", target: "preparation" })}>
+              {t("Buka persiapan deal")}
+            </button>
+          )}
+          {brief && <div className={s.flowNotice + " my-3 space-y-1 text-sm"}>
+            <p className="font-semibold">{t("Tanggal pelaksanaan")} · {brief.startDate}
+              {brief.endDate !== brief.startDate && " – " + brief.endDate}</p>
+            <p>{brief.location} · {t("PIC klien")} {brief.pic}</p>
+            <p className="whitespace-pre-line">{brief.scope}</p>
+          </div>}
+          {handoff?.outcomes && (
+            <div className="my-3 space-y-2">
+              <h3>{t("Tujuan pelaksanaan")}</h3>
+              <p>{handoff.outcomes.goal} {!handoff.outcomes.goalAgreed && <span className={s.badge}>{t("Konfirmasi saat pertemuan awal")}</span>}</p>
+              <h3>{t("Indikator keberhasilan")}</h3>
+              <ul className="list-disc space-y-1 pl-5">{handoff.outcomes.indicators.map(indicator => (
+                <li key={indicator.text}>{indicator.text} {!indicator.agreed && <span className={s.badge}>{t("Konfirmasi saat pertemuan awal")}</span>}</li>
+              ))}</ul>
+            </div>
           )}
           {handoffProposal && (
             <div className={s.flowNotice}>
@@ -1084,7 +1134,16 @@ export function ConsultantWork({ id }: { id: string }) {
               className={s.form}
               onSubmit={(e) => {
                 e.preventDefault();
-                const note = value(new FormData(e.currentTarget), "note");
+                const form = e.currentTarget;
+                const fields = new FormData(form);
+                const note = value(fields, "note");
+                const agreed = new Set(fields.getAll("agreedIndicator"));
+                const outcomes = {
+                  goal: value(fields, "deliveryGoal"),
+                  goalAgreed: fields.has("goalAgreed"),
+                  indicators: [...form.querySelectorAll<HTMLTextAreaElement>("textarea[name=deliveryIndicator]")]
+                    .map(item => ({ text: item.value.trim(), agreed: agreed.has(item.dataset.item ?? "") })),
+                };
                 setConfirm({
                   title: "Serahkan program ke admin?",
                   description:
@@ -1093,7 +1152,7 @@ export function ConsultantWork({ id }: { id: string }) {
                   action: async () => {
                     setConfirm(null);
                     await run(
-                      () => save("handoff", { note }),
+                      () => save("handoff", { note, outcomes }),
                       "Serah terima tercatat.",
                     );
                   },
@@ -1109,6 +1168,7 @@ export function ConsultantWork({ id }: { id: string }) {
                   placeholder={t("Contoh: Klien menyetujui proposal revisi 2 untuk 32 peserta. Jadwal dan lokasi disepakati. Ibu Rina menjadi PIC. Admin perlu mengonfirmasi dokumen pemesanan.")} />
                 <span id="handoff-hint" className={s.muted}>{t("Catat revisi yang disetujui, ruang lingkup, jadwal, PIC klien, dan hal yang masih perlu dikonfirmasi admin.")}</span>
               </div>
+              <DeliveryOutcomesFields draft={data.deliveryDraft} />
               <button className={s.primary} disabled={busy} data-work-guide-target>{t("Tinjau serah terima")}</button>
             </form>
           )}

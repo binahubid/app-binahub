@@ -7,6 +7,7 @@ export const workSections = {
   meeting: "Kebutuhan & meeting",
   proposal: "Proposal",
   followup: "Tindak lanjut",
+  preparation: "Persiapan deal",
   handoff: "Serah terima",
 } as const;
 export type WorkSection = keyof typeof workSections;
@@ -16,6 +17,7 @@ export const workTargets = {
   proposal: ["draft", "review"],
   followup: ["tasks", "email", "delivery", "activity"],
   summary: ["contact", "schedule", "assignment"],
+  preparation: ["preparation"],
   handoff: ["handoff"],
 } as const;
 export type WorkTarget = (typeof workTargets)[WorkSection][number];
@@ -188,6 +190,11 @@ export function workTabAttention(
         destination: { section: "followup", target: "tasks" }, urgent: overdue };
     }
   }
+  if (next.destination.section === "handoff") {
+    attention.handoff = { reason: next.status, destination: next.destination };
+  } else if (latest?.status === "sent" && canAttachProposal(latest, checklistRevision)) {
+    attention.preparation = { reason: "Konfirmasi tanggal pelaksanaan", destination: { section: "preparation", target: "preparation" } };
+  }
   return attention;
 }
 
@@ -202,7 +209,7 @@ export function workAction(
   const { record } = data;
   const latest = data.proposals[0];
   const ready = latest && canAttachProposal(latest, checklistRevision);
-  const sent = data.proposals.some((proposal) =>
+  const sent = data.proposals.find((proposal) =>
     proposal.status === "sent" && canAttachProposal(proposal, checklistRevision));
   const email = data.messages[0];
 
@@ -231,11 +238,18 @@ export function workAction(
     label: "Lihat riwayat aktivitas",
     destination: { section: "followup", target: "activity" },
   };
+  const preparation = data.workspace?.delivery_preparation;
+  if (sent && preparation?.confirmed && preparation.proposalId === sent.id) return {
+    status: "Pelaksanaan sudah disepakati",
+    description: "Tinjau tujuan dan indikator, lalu serahkan persiapan pelaksanaan ke admin.",
+    label: "Siapkan serah terima",
+    destination: { section: "handoff", target: "handoff" },
+  };
   if (record.stage === "won") return {
     status: "Program disepakati",
-    description: sent ? "Catat arahan pelaksanaan untuk admin." : "Serah terima memerlukan proposal terbaru yang sudah dikirim. Periksa riwayat jika ada langkah yang belum tercatat.",
-    label: sent ? "Siapkan serah terima" : "Periksa proposal",
-    destination: sent ? { section: "handoff", target: "handoff" } : { section: "proposal", target: "review" },
+    description: sent ? "Lengkapi kesepakatan pelaksanaan dan finalkan tanggal bersama klien." : "Serah terima memerlukan proposal terbaru yang sudah dikirim. Periksa riwayat jika ada langkah yang belum tercatat.",
+    label: sent ? "Buka persiapan deal" : "Periksa proposal",
+    destination: sent ? { section: "preparation", target: "preparation" } : { section: "proposal", target: "review" },
   };
   const nextMeeting = data.bookings.find((booking) => {
     const start = Date.parse(appointmentTime(booking) ?? "");
@@ -311,7 +325,7 @@ export function workAction(
   };
   if (latest?.status === "sent") return {
     status: "Proposal sudah dikirim",
-    description: "Catat balasan klien atau jadwalkan tindak lanjut. Jika klien setuju, catat serah terima.",
+    description: "Catat balasan klien atau jadwalkan tindak lanjut. Jika klien setuju, konfirmasi detail dan tanggal di Persiapan deal.",
     label: "Tindak lanjuti klien",
     destination: { section: "followup", target: "email" },
   };

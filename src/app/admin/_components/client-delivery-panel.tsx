@@ -7,10 +7,10 @@ import {
   CalendarCheck,
   CircleDollarSign,
   ClipboardCheck,
+  ExternalLink,
   HeartHandshake,
   Pencil,
   Plus,
-  RefreshCw,
   ShieldCheck,
 } from "lucide-react";
 import type {
@@ -25,6 +25,7 @@ import type {
 import { formatDate } from "../_lib/utils";
 import { buildClientJourney } from "../_lib/client-journey";
 import { AssessmentBrief, ClientJourneyContext } from "./client-journey";
+import { ClientHandoffForm } from "./client-handoff-form";
 import {
   AdminInput,
   AdminModal,
@@ -90,12 +91,15 @@ export function ClientDeliveryPanel({
   // Capture the entry once; later refreshes must not reopen a dismissed handoff.
   const [entry]=useState(()=>{
     const id=typeof window==='undefined'?null:new URLSearchParams(window.location.search).get('lead');
-    const account=accounts.find(account=>account.sourceLeadId===id);
-    return {account,lead:account?null:(data.pipelineLeads||[]).find(lead=>lead.id===id&&lead.opportunityStage==='won')||null};
+    if (!id) return { account: undefined, project: undefined, lead: null };
+    const project = (data.deliveryProjects || []).find(item => item.initialHandoff && item.sourceLeadId === id);
+    const account = project ? accounts.find(item => item.id === project.clientAccountId) : accounts.find(item => item.sourceLeadId === id);
+    const lead = (data.pipelineLeads || []).find(item => item.id === id && item.opportunityStage === "won");
+    return { account, project, lead: project?.confirmedDeal ? null : lead || null };
   });
   const [search, setSearch] = useState("");
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(entry.account?.id||null);
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(entry.project?.id || null);
   const [modal, setModal] = useState<ModalName>(entry.lead?'handoff':null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -106,7 +110,6 @@ export function ClientDeliveryPanel({
   const [editMilestone, setEditMilestone] = useState<ProjectMilestoneRecord | null>(null);
   const [editRetention, setEditRetention] = useState<RetentionOpportunityRecord | null>(null);
 
-  const [handoffForm, setHandoffForm] = useState({ commercialOwner: entry.lead?.opportunityOwner||"", deliveryOwner: "", projectTitle: entry.lead?`${entry.lead.company} — Pelaksanaan Awal`:"", kickoffDate: "" });
   const [accountForm, setAccountForm] = useState({ status: "onboarding", commercialOwner: "", deliveryOwner: "", nextReviewAt: "", renewalDate: "", retainStatus: "monitoring", notes: "", changeReason: "" });
   const [stakeholderForm, setStakeholderForm] = useState({ name: "", email: "", phone: "", roleTitle: "", department: "", relationshipRole: "pic", isPrimary: false, active: true, notes: "" });
   const [projectForm, setProjectForm] = useState({ deliveryStage: "handoff", deliveryOwner: "", startDate: "", endDate: "", deliveryGoal: "", successMetrics: "", riskLevel: "low", riskSummary: "", note: "" });
@@ -132,6 +135,7 @@ export function ClientDeliveryPanel({
     ...accounts.map((account) => account.sourceLeadId),
     ...(data.deliveryProjects || []).filter((project) => project.initialHandoff).map((project) => project.sourceLeadId),
   ].filter((leadId): leadId is string => Boolean(leadId)));
+  const handoffProject = (data.deliveryProjects || []).find(item => item.initialHandoff && item.sourceLeadId === handoffLead?.id);
   const wonAwaitingHandoff = (data.pipelineLeads || []).filter((lead) => lead.opportunityStage === "won" && !convertedLeadIds.has(lead.id));
 
   const closeModal = () => {
@@ -159,12 +163,6 @@ export function ClientDeliveryPanel({
 
   const openHandoff = (lead: PipelineLeadRecord) => {
     setHandoffLead(lead);
-    setHandoffForm({
-      commercialOwner: lead.opportunityOwner || "",
-      deliveryOwner: "",
-      projectTitle: `${lead.company} — Pelaksanaan Awal`,
-      kickoffDate: "",
-    });
     setModal("handoff");
   };
   const openAccount = (account: ClientAccountRecord) => {
@@ -353,6 +351,34 @@ export function ClientDeliveryPanel({
                 {selectedProject && (
                   <div className="rounded-xl border border-slate-200 bg-white p-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-[10px] font-bold uppercase tracking-wider text-[#D9A441]">Proyek terpilih</p><h4 className="mt-1 text-lg font-bold text-[#0B2C6B]">{selectedProject.programName}</h4><p className="mt-1 text-xs text-slate-500">{selectedProject.deliveryGoal || "Tujuan proyek belum ditetapkan."}</p></div><div className="flex gap-2"><button type="button" onClick={() => openMilestone()} className={secondaryButton}><Plus size={13} /> Milestone</button><button type="button" onClick={() => openProject(selectedProject)} className={secondaryButton}><Pencil size={13} /> Proyek</button></div></div>
+                    {(selectedProject.confirmedDeal || selectedProject.engagementId) && (
+                      <section aria-label="Kesepakatan proyek" className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+                        {selectedProject.confirmedDeal && <>
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <h5 className="text-sm font-semibold text-slate-900">Nilai final proyek</h5>
+                            <strong className="tabular-nums text-[#0B2C6B]">{rupiah(selectedProject.confirmedDeal.totalIdr)}</strong>
+                          </div>
+                          <ul className="divide-y divide-slate-100 text-sm">
+                            {selectedProject.confirmedDeal.items.map(item => (
+                              <li key={item.code} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
+                                <span><strong>{item.code}</strong> · {item.name}</span>
+                                <span className="tabular-nums">{rupiah(item.valueIdr)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                          {selectedProject.confirmedDeal.additionalValueIdr > 0 && (
+                            <p className="flex flex-wrap justify-between gap-2 text-sm text-slate-600">
+                              Biaya tambahan <span className="tabular-nums">{rupiah(selectedProject.confirmedDeal.additionalValueIdr)}</span>
+                            </p>
+                          )}
+                        </>}
+                        {selectedProject.engagementId && !["completed", "cancelled"].includes(selectedProject.deliveryStage) && (
+                          <a className={secondaryButton} href={`https://ams.binahub.id/admin/assignments?programId=${encodeURIComponent(selectedProject.engagementId)}`}>
+                            Buat penugasan di AMS <ExternalLink size={14} aria-hidden="true" />
+                          </a>
+                        )}
+                      </section>
+                    )}
                     <section aria-label="Indikator keberhasilan proyek" className="mt-4 space-y-2 border-t border-slate-100 pt-4">
                       <h5 className="text-sm font-semibold text-slate-900">Indikator keberhasilan</h5>
                       {projectSuccessMetrics.length ? (
@@ -396,21 +422,30 @@ export function ClientDeliveryPanel({
           {modal === "handoff" && handoffLead && (
             <div className="space-y-5">
               <p className="rounded-xl bg-emerald-50 p-4 text-sm leading-6 text-emerald-800">
-                <strong>{handoffLead.company}</strong> akan dibuat sebagai klien beserta proyek pelaksanaan pertamanya.
+                <strong>{handoffLead.company}</strong> {handoffProject
+                  ? "sudah memiliki proyek. Konfirmasi ini akan dicatat pada proyek yang sama."
+                  : "akan ditautkan ke proyek pelaksanaan setelah konfirmasi."}
               </p>
               <AssessmentBrief assessment={handoffBrief} />
-              <div className="grid gap-4 md:grid-cols-2">
-                <AdminInput label="Penanggung jawab komersial" type="email" value={handoffForm.commercialOwner} onChange={(value) => setHandoffForm((form) => ({ ...form, commercialOwner: value }))} />
-                <AdminInput label="Penanggung jawab pelaksanaan" type="email" value={handoffForm.deliveryOwner} onChange={(value) => setHandoffForm((form) => ({ ...form, deliveryOwner: value }))} />
-                <AdminInput label="Nama proyek awal" value={handoffForm.projectTitle} onChange={(value) => setHandoffForm((form) => ({ ...form, projectTitle: value }))} />
-                <AdminInput label="Target pertemuan awal" type="date" value={handoffForm.kickoffDate} onChange={(value) => setHandoffForm((form) => ({ ...form, kickoffDate: value }))} />
-              </div>
-              <p className="text-xs leading-5 text-slate-600">Setelah serah terima, lengkapi tujuan pelaksanaan dan indikator keberhasilan sesuai kesepakatan klien. Brief Self Diagnostic tetap menjadi referensi, bukan ukuran hasil yang sudah disepakati.</p>
-              <button type="button" disabled={saving || !handoffForm.commercialOwner || !handoffForm.deliveryOwner || handoffForm.projectTitle.length < 3} onClick={() => execute(async () => {
-                await onAction("/api/admin/client-delivery", { method: "POST", body: JSON.stringify({ leadId: handoffLead.id, ...handoffForm, kickoffDate: handoffForm.kickoffDate || null }) });
-              })} className={inputButton}>
-                {saving ? <RefreshCw size={14} className="animate-spin" aria-hidden="true" /> : <HeartHandshake size={14} aria-hidden="true" />} Buat klien & serahkan
-              </button>
+              <ClientHandoffForm
+                key={handoffLead.id}
+                leadId={handoffLead.id}
+                defaultTitle={handoffProject?.programName || `${handoffLead.company} — Pelaksanaan Awal`}
+                defaultCommercialOwner={handoffLead.opportunityOwner || ""}
+                defaultDeliveryOwner={handoffProject?.deliveryOwner}
+                defaultKickoffDate={handoffProject?.kickoffAt}
+                request={onAction}
+                saving={saving}
+                buttonClass={inputButton}
+                submit={values => void execute(async () => {
+                  const saved = await onAction("/api/admin/client-delivery", {
+                    method: "POST", body: JSON.stringify({ leadId: handoffLead.id, ...values }),
+                  }) as { result?: { account?: { id: string }; project?: { id: string } } };
+                  if (saved.result?.account?.id) setSelectedAccountId(saved.result.account.id);
+                  if (saved.result?.project?.id) setSelectedProjectId(saved.result.project.id);
+                })}
+              />
+              {handoffBrief && <p className="text-xs leading-5 text-slate-600">Brief Self Diagnostic tetap menjadi referensi, bukan ukuran hasil yang sudah disepakati.</p>}
             </div>
           )}
 

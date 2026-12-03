@@ -10,6 +10,7 @@ import { ConsultantPending, PendingSkeleton } from "./consultant-data";
 type Data = {
   sales: { leads: number; won: number; lost: number; dealValue: number | null; pricedDeals: number; open: number; overdue: number };
   clients: Record<string,number>;
+  byCatalog?: { code: string; name: string; deals: number; value: number }[];
   bySource: { source: string; leads: number; won: number; lost: number; value: number | null }[];
   pipeline: Record<string,number>;
   trend: { day: string; leads: number; won: number }[];
@@ -21,7 +22,7 @@ type Data = {
 type Response = { current: Data; previous: Data | null; from: string; to: string };
 type Cell = string | number | null;
 type Row = Cell[];
-type View = "Ringkasan" | "Penjualan" | "Klien" | "Email" | "Kampanye Ads" | "Referral";
+type View = "Ringkasan" | "Penjualan" | "Katalog" | "Klien" | "Email" | "Kampanye Ads" | "Referral";
 
 const endpoint = "/api/konsultan/analytics";
 const sourceLabels: Record<string, string> = {
@@ -89,7 +90,7 @@ export function SalesAnalytics({ admin = false }: { admin?: boolean }) {
   const [message, setMessage] = useState("");
   const [reload, setReload] = useState(0);
   const [uploading, setUploading] = useState(false);
-  const views: View[] = ["Ringkasan", "Penjualan", "Klien", "Email", ...(admin ? ["Kampanye Ads" as const] : []), "Referral"];
+  const views: View[] = ["Ringkasan", "Penjualan", "Katalog", "Klien", "Email", ...(admin ? ["Kampanye Ads" as const] : []), "Referral"];
   const filter = new URLSearchParams({ scope: admin ? "admin" : "mine", days, source, compare: compare ? "1" : "0" }).toString();
 
   useEffect(() => {
@@ -143,6 +144,10 @@ export function SalesAnalytics({ admin = false }: { admin?: boolean }) {
     } else if (view === "Penjualan") {
       tableTitle = "Asal peluang"; columns = ["Sumber","Prospek baru","Menang","Tidak dilanjutkan","Tingkat keberhasilan","Nilai deal"];
       rows = current.bySource.map(row => [sourceLabels[row.source] || row.source,row.leads,row.won,row.lost,ratio(row.won,row.won+row.lost),money(row.value)]);
+    } else if (view === "Katalog") {
+      tableTitle = "Penjualan per kode katalog";
+      columns = ["Kode katalog", "Program", "Deal yang memuat program", "Nilai program (Rp)"];
+      rows = (current.byCatalog ?? []).map(row => [row.code, row.name, row.deals, row.value]);
     } else if (view === "Klien") {
       tableTitle = "Status akun klien"; columns = ["Status","Akun"];
       rows = Object.entries(clients).map(([key,label]) => [label,current.clients[key] ?? 0]);
@@ -241,7 +246,13 @@ export function SalesAnalytics({ admin = false }: { admin?: boolean }) {
       </div>}
       <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <h2 className="font-bold text-slate-950">{tableTitle}</h2>
+          <div>
+            <h2 className="font-bold text-slate-950">{tableTitle}</h2>
+            {view === "Katalog" && <p className="mt-1 max-w-xl text-sm text-slate-600">
+              Berdasarkan program yang dikonfirmasi saat serah terima. Satu deal bisa muncul di beberapa kode.
+              Nilai tiap baris hanya mencakup program itu. Biaya tambahan tetap tercatat di total deal.
+            </p>}
+          </div>
           <button type="button" className={button} disabled={!rows.length} onClick={() => download(columns,rows)}><Download size={16} /> Unduh CSV</button>
         </div>
         <Table columns={columns} rows={rows} />

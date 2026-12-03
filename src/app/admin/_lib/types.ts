@@ -355,6 +355,12 @@ export type DeliveryProjectRecord = {
   initialHandoff: boolean;
   handoffApprovedBy: string | null;
   handoffApprovedAt: string | null;
+  confirmedDeal?: {
+    proposalId: string;
+    totalIdr: number;
+    additionalValueIdr: number;
+    items: { code: string; name: string; valueIdr: number }[];
+  } | null;
   updatedAt: string | null;
   createdAt: string | null;
 };

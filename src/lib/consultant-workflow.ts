@@ -8,6 +8,7 @@ export const workSections = {
   proposal: "Proposal",
   followup: "Tindak lanjut",
   preparation: "Persiapan deal",
+  documents: "Dokumen",
   handoff: "Serah terima",
 } as const;
 export type WorkSection = keyof typeof workSections;
@@ -18,10 +19,21 @@ export const workTargets = {
   followup: ["tasks", "email", "delivery", "activity"],
   summary: ["contact", "schedule", "assignment"],
   preparation: ["preparation"],
+  documents: ["documents"],
   handoff: ["handoff"],
 } as const;
 export type WorkTarget = (typeof workTargets)[WorkSection][number];
 export type WorkDestination = { section: WorkSection; target?: WorkTarget; proposalId?: string };
+export const documentsDestination = { section: "documents", target: "documents" } as const;
+export type ConsultantDocumentKind = "skp" | "invoice" | "bap";
+
+export function consultantDocumentPath(id: string, kind: ConsultantDocumentKind, term?: number, from?: string) {
+  const params = new URLSearchParams();
+  if (term) params.set("term", String(term));
+  if (from) params.set("from", from);
+  const query = params.toString();
+  return `${clientListPath}/${encodeURIComponent(id)}/dokumen/${kind}${query ? "?" + query : ""}`;
+}
 
 export const isRecordId = (value: string | null | undefined): value is string =>
   !!value && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
@@ -191,7 +203,9 @@ export function workTabAttention(
         destination: { section: "followup", target: "tasks" }, urgent: overdue };
     }
   }
-  if (next.destination.section === "handoff") {
+  if (next.destination.section === "documents") {
+    attention.documents = { reason: next.label, destination: next.destination };
+  } else if (next.destination.section === "handoff") {
     attention.handoff = { reason: next.status, destination: next.destination };
   } else if (latest?.status === "sent" && canAttachProposal(latest, checklistRevision)) {
     attention.preparation = { reason: "Konfirmasi tanggal pelaksanaan", destination: { section: "preparation", target: "preparation" } };
@@ -242,9 +256,9 @@ export function workAction(
   const preparation = data.workspace?.delivery_preparation;
   if (sent && preparation?.confirmed && preparation.proposalId === sent.id) return {
     status: "Pelaksanaan sudah disepakati",
-    description: "Tinjau tujuan dan indikator, lalu serahkan persiapan pelaksanaan ke admin.",
-    label: "Siapkan serah terima",
-    destination: { section: "handoff", target: "handoff" },
+    description: "Mulai dari SKP. Termin di SKP menentukan Invoice dan BAP yang perlu disiapkan.",
+    label: "Buka dokumen",
+    destination: documentsDestination,
   };
   if (record.stage === "won") return {
     status: "Program disepakati",

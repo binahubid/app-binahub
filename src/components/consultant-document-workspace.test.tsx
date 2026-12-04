@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { consultantRequest, downloadConsultantFile } from "@/lib/consultant-client";
 import { ConsultantDocumentWorkspace } from "./consultant-document-workspace";
+import { ConsultantDocumentOverview } from "./consultant-document-overview";
 import { ConsultantDiscountQueue } from "./consultant-discount-queue";
 import { ConsultantLocaleProvider } from "./consultant-language";
 
@@ -50,7 +51,7 @@ describe("consultant commercial documents", () => {
     expect(download).toBeDisabled();
     const wording = "Nilai pekerjaan [[NILAI]]\nSesuai kesepakatan [[TERMIN]]\nSertakan materi peserta.";
     fireEvent.change(screen.getByRole("textbox", { name: "Edit teks draf" }), { target: { value: wording } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Nama bank" }), { target: { value: "Bank Contoh" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Nama bank dan kantor cabang" }), { target: { value: "Bank Contoh" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Nomor rekening" }), { target: { value: "001 2345 6789" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Nama pemilik rekening" }), { target: { value: "PT Contoh Karya" } });
     fireEvent.click(screen.getByRole("button", { name: "Simpan draf" }));
@@ -60,6 +61,9 @@ describe("consultant commercial documents", () => {
       }),
     }));
     await waitFor(() => expect(download).toBeEnabled());
+    expect(screen.getByRole("link", { name: "Lihat dokumen per termin" })).toHaveAttribute(
+      "href", `/konsultan/clients/${id}?step=documents&focus=documents`,
+    );
     fireEvent.click(download);
     expect(downloadConsultantFile).toHaveBeenCalledWith(`/api/konsultan/${id}/documents?kind=skp&format=pdf`, "Draf-SKP.pdf");
     await screen.findByText("PDF draf diunduh.");
@@ -79,13 +83,44 @@ describe("consultant commercial documents", () => {
       } };
     });
     render(<ConsultantLocaleProvider initialLocale="id"><ConsultantDocumentWorkspace kind="invoice" id={id} /></ConsultantLocaleProvider>);
-    expect(screen.getByText("00123456789")).toBeInTheDocument();
+    expect(screen.getByText("PT Contoh Karya, Bank Contoh no. 00123456789")).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Nomor rekening" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole("combobox", { name: "Termin pembayaran" }), { target: { value: "2" } });
     expect(mocks.load).toHaveBeenLastCalledWith(`/api/konsultan/${id}/documents?kind=invoice&term=2`);
     fireEvent.change(screen.getByRole("spinbutton", { name: "Harga satuan (Rp)" }), { target: { value: "10000000" } });
     expect(screen.getByRole("button", { name: "Simpan draf" })).toBeDisabled();
     expect(consultantRequest).not.toHaveBeenCalled();
+  });
+
+  it("takes the consultant to deal preparation when the agreement is still missing", () => {
+    const onMove = vi.fn();
+    mocks.load.mockReturnValue({ reload: mocks.reload });
+    render(<ConsultantLocaleProvider initialLocale="id"><ConsultantDocumentOverview
+      id={id} from="/konsultan/clients" state="agreement" canHandoff={false} onMove={onMove} />
+    </ConsultantLocaleProvider>);
+    expect(mocks.load).toHaveBeenCalledWith(null);
+    fireEvent.click(screen.getByRole("button", { name: "Buka persiapan deal" }));
+    expect(onMove).toHaveBeenCalledWith({ section: "preparation", target: "preparation" });
+  });
+
+  it("shows Invoice for DP, then BAP and Invoice for the post-delivery installment", () => {
+    mocks.load.mockReturnValue({ data: { total, skp: saved, terms: [
+      { ...term, index: 1, invoice: null, bap: null },
+      { ...term, name: "Pelunasan", index: 2, basis: "after_delivery", invoice: saved, bap: { ...saved, stale: true } },
+    ] } });
+    render(<ConsultantLocaleProvider initialLocale="id"><ConsultantDocumentOverview
+      id={id} from="/konsultan/tasks" state="ready" canHandoff onMove={vi.fn()} />
+    </ConsultantLocaleProvider>);
+    const [advance, settlement] = screen.getAllByRole("listitem");
+    expect(within(advance).getAllByRole("link")).toHaveLength(1);
+    expect(within(advance).getByRole("link", { name: "Buat draf Invoice" })).toHaveAttribute(
+      "href", `/konsultan/clients/${id}/dokumen/invoice?term=1&from=%2Fkonsultan%2Ftasks`,
+    );
+    expect(within(settlement).getAllByRole("link").map(link => link.textContent)).toEqual(["Tinjau draf BAP", "Buka draf Invoice"]);
+    expect(within(settlement).getByRole("link", { name: "Tinjau draf BAP" })).toHaveAttribute(
+      "href", `/konsultan/clients/${id}/dokumen/bap?term=2&from=%2Fkonsultan%2Ftasks`,
+    );
+    expect(within(settlement).getByText("Perlu ditinjau")).toBeInTheDocument();
   });
 
   it("renders the admin discount queue without a consultant language provider", () => {

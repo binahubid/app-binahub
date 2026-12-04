@@ -2,22 +2,23 @@
 
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Download, FileText, Plus, Save, Trash2 } from "lucide-react";
-import { consultantDate, consultantMoney, consultantRequest, downloadConsultantFile } from "@/lib/consultant-client";
-import { workUrl } from "@/lib/consultant-workflow";
+import { ArrowLeft, ArrowRight, Download, Plus, Save, Trash2 } from "lucide-react";
+import {
+  consultantDate, consultantMoney, consultantRequest, downloadConsultantFile,
+  type ConsultantDocumentStatus, type ConsultantPaymentTerm,
+} from "@/lib/consultant-client";
+import { consultantDocumentPath, documentsDestination, workUrl, type ConsultantDocumentKind } from "@/lib/consultant-workflow";
 import { ConsultantPending, useConsultantData } from "./consultant-data";
 import { useConsultantLocale } from "./consultant-language";
 import s from "./consultant.module.css";
 import layout from "./consultant-document-workspace.module.css";
 
-const documentKinds = { skp: "SKP", bap: "BAP", invoice: "Invoice" } as const;
-type DocumentKind = keyof typeof documentKinds;
 const headings = {
-  skp: "Surat Konfirmasi Pekerjaan",
-  bap: "Berita Acara Serah Terima Pekerjaan",
-  invoice: "Invoice",
+  skp: { label: "SKP", title: "Surat Konfirmasi Pekerjaan", description: "Tetapkan jadwal pembayaran dan isi rekening yang akan tercantum di Invoice." },
+  bap: { label: "BAP", title: "Berita Acara Serah Terima Pekerjaan", description: "Catat hasil pekerjaan yang telah diterima klien untuk termin ini." },
+  invoice: { label: "Invoice", title: "Invoice", description: "Periksa rincian tagihan dan tanggal jatuh tempo dari SKP." },
 } as const;
-type Term = { name: string; amountIdr: number; dueOn: string; basis: "advance" | "after_delivery" };
+type Term = ConsultantPaymentTerm;
 type Item = { description: string; quantity: number; unitPriceIdr: number };
 type Fields = {
   title: string; number: string; issuedOn: string; issuedPlace: string;
@@ -27,58 +28,54 @@ type Fields = {
   bankName?: string; bankAccountHolder?: string; bankAccountNumber?: string;
   terms: Term[]; items: Item[];
 };
-type Saved = { revision: number; updatedAt: string; stale: boolean };
+type Saved = ConsultantDocumentStatus;
 type Editor = {
-  kind: DocumentKind; proposalId: string; proposalRevision: number; workspaceVersion: number; skpRevision: number | null;
+  kind: ConsultantDocumentKind; proposalId: string; proposalRevision: number; workspaceVersion: number; skpRevision: number | null;
   company: string; total: number; selectedTerm: number | null; term?: Term; availableTerms: (Term & { index: number })[];
   hasSkp: boolean; fields: Fields; saved: Saved | null;
 };
-const docPath = (id: string, kind: DocumentKind) => `/konsultan/clients/${encodeURIComponent(id)}/dokumen/${kind}`;
 
-export function ConsultantDocumentLinks({ id }: { id: string }) {
+export function ConsultantDocumentWorkspace({ id, kind, from, initialTerm }: {
+  id: string; kind: ConsultantDocumentKind; from?: string; initialTerm?: number;
+}) {
   const { t } = useConsultantLocale();
-  return <div className={s.actions}>
-    {(Object.keys(documentKinds) as DocumentKind[]).map(kind =>
-      <Link key={kind} href={docPath(id, kind)} className={s.button}>
-        <FileText size={16} aria-hidden="true" />{t("Buka {0}", [documentKinds[kind]])}
-      </Link>)}
-  </div>;
-}
-
-export function ConsultantDocumentWorkspace({ id, kind }: { id: string; kind: DocumentKind }) {
-  const { t } = useConsultantLocale();
-  const [term, setTerm] = useState<number>();
+  const [term, setTerm] = useState(initialTerm);
   const endpoint = `/api/konsultan/${encodeURIComponent(id)}/documents`;
   const route = `${endpoint}?kind=${kind}${term ? "&term=" + term : ""}`;
   const editor = useConsultantData<Editor>(route);
+  const documentsUrl = workUrl(id, documentsDestination, from);
+  const { label, title, description } = headings[kind];
+
+  function chooseTerm(index: number) {
+    setTerm(index);
+    window.history.replaceState(null, "", consultantDocumentPath(id, kind, index, from));
+  }
+
   return <div className={layout.workspace}>
-    <div className={layout.header}>
-      <Link className={s.button} href={workUrl(id, { section: "preparation", target: "preparation" })}>
-        <ArrowLeft size={16} aria-hidden="true" />{t("Kembali ke persiapan deal")}
+    <header className={layout.header}>
+      <Link className={s.back} href={documentsUrl}>
+        <ArrowLeft size={16} aria-hidden="true" />{t("Kembali ke Dokumen")}
       </Link>
-      <h1>{t(headings[kind])}</h1>
-      {editor.data && <p className={s.muted}>{editor.data.company} · {t("Proposal Pelaksanaan revisi {0}", [editor.data.proposalRevision])}</p>}
-    </div>
-    <nav className={layout.tabs} aria-label={t("Dokumen pelaksanaan")}>
-      {(Object.keys(documentKinds) as DocumentKind[]).map(item =>
-        <Link key={item} href={docPath(id, item)} aria-current={item === kind ? "page" : undefined}>{t(documentKinds[item])}</Link>)}
-    </nav>
+      <h1>{kind !== "invoice" && t(label) + " · "}{t(title)}</h1>
+      <p className={s.muted}>{t(description)}</p>
+      {editor.data && <p className={layout.documentCompany}>{editor.data.company}</p>}
+    </header>
     {editor.error && <div className={s.panel}><p className={s.error} role="alert">{t(editor.error)}</p>
       <button type="button" className={s.button} onClick={editor.reload}>{t("Coba lagi")}</button>
     </div>}
     {!editor.data && !editor.error && <ConsultantPending />}
     {editor.data && editor.data.selectedTerm === null && <section className={s.panel}>
       <p>{t(editor.data.hasSkp ? "Belum ada termin setelah pekerjaan diterima yang memerlukan BAP." : "Simpan SKP dan termin pembayaran sebelum membuat dokumen ini.")}</p>
-      <Link className={s.primary} href={docPath(id, "skp")}>{t("Buka SKP")}</Link>
+      <Link className={s.button} href={documentsUrl}>{t("Lihat dokumen")}</Link>
     </section>}
     {editor.data && editor.data.selectedTerm !== null && <DocumentForm
       key={`${editor.data.proposalId}:${editor.data.selectedTerm}:${editor.data.workspaceVersion}:${editor.data.skpRevision}:${editor.data.saved?.revision}`}
-      id={id} editor={editor.data} endpoint={endpoint} onTerm={setTerm} reload={editor.reload} />}
+      id={id} from={from} editor={editor.data} endpoint={endpoint} onTerm={chooseTerm} reload={editor.reload} />}
   </div>;
 }
 
-function DocumentForm({ id, editor, endpoint, onTerm, reload }: {
-  id: string; editor: Editor; endpoint: string; onTerm: (term: number) => void; reload: () => void;
+function DocumentForm({ id, from, editor, endpoint, onTerm, reload }: {
+  id: string; from?: string; editor: Editor; endpoint: string; onTerm: (term: number) => void; reload: () => void;
 }) {
   const { locale, t } = useConsultantLocale();
   const { kind, term, availableTerms } = editor;
@@ -137,7 +134,7 @@ function DocumentForm({ id, editor, endpoint, onTerm, reload }: {
     const query = new URLSearchParams({ kind, format: "pdf" });
     if (editor.selectedTerm) query.set("term", String(editor.selectedTerm));
     void run(async () => {
-      await downloadConsultantFile(`${endpoint}?${query}`, `Draf-${documentKinds[kind]}.pdf`);
+      await downloadConsultantFile(`${endpoint}?${query}`, `Draf-${headings[kind].label}.pdf`);
       setMessage("PDF draf diunduh.");
     });
   }
@@ -245,35 +242,34 @@ function DocumentForm({ id, editor, endpoint, onTerm, reload }: {
           {t("Total tagihan {0} dari {1}", [consultantMoney(sum), consultantMoney(expected)])}
         </p>
       </section>}
+      {kind !== "bap" && <section className={s.panel}>
+        <h2>{t("Rekening pembayaran")}</h2>
+        {skp ? <div className={layout.fields}>
+          {textField("bankName", "Nama bank dan kantor cabang")}
+          {textField("bankAccountNumber", "Nomor rekening", { max: 40, numeric: true })}
+          {textField("bankAccountHolder", "Nama pemilik rekening")}
+        </div> : fields.bankAccountNumber ? <p className={layout.invoiceAccount}>
+          <span className={s.muted}>{t("Rekening dari SKP")}</span>
+          <strong>{fields.bankAccountHolder}, {fields.bankName} no. {fields.bankAccountNumber}</strong>
+        </p> : <p className={s.muted}>
+          {t("Isi rekening BinaHub di SKP agar tercantum pada Invoice.")} <Link href={consultantDocumentPath(id, "skp", undefined, from)}>{t("Buka SKP")}</Link>
+        </p>}
+        <label className={s.field}>{t("Catatan pembayaran (opsional)")}
+          <textarea rows={2} maxLength={1000} value={fields.paymentInstructions} onChange={e => set("paymentInstructions", e.target.value)}
+            placeholder={t("Tambahkan catatan pembayaran jika diperlukan.")} />
+        </label>
+      </section>}
       <section className={s.panel}>
-        <h2>{t("Isi dokumen")}</h2>
+        <h2>{t(invoice ? "Catatan untuk klien" : "Isi dokumen")}</h2>
         <label className={s.field}>
-          {t("Edit teks draf")}
-          <textarea value={fields.wording} rows={skp ? 15 : 9} required maxLength={14000} onChange={e => set("wording", e.target.value)}
+          {t(invoice ? "Teks tambahan (opsional)" : "Edit teks draf")}
+          <textarea value={fields.wording} rows={skp ? 15 : invoice ? 3 : 9} required={!invoice} maxLength={14000} onChange={e => set("wording", e.target.value)}
             aria-describedby={invoice ? undefined : "document-template-hint"} />
         </label>
         {!invoice && <p id="document-template-hint" className={s.muted}>{t(skp
           ? "Pertahankan [[NILAI]] dan [[TERMIN]] masing-masing sekali. PDF akan mengisinya dari nilai proposal dan termin. Gunakan ## untuk judul bagian dan - untuk poin."
           : "Pertahankan [[NILAI]] sekali agar nominal diambil dari termin SKP. Isi tanggal, kegiatan yang selesai, dan rincian serah terima.")}</p>}
       </section>
-      {kind !== "bap" && <section className={s.panel}>
-        <h2>{t("Instruksi Pembayaran")}</h2>
-        {skp ? <div className={layout.fields}>
-          {textField("bankName", "Nama bank")}
-          {textField("bankAccountNumber", "Nomor rekening", { max: 40, numeric: true })}
-          {textField("bankAccountHolder", "Nama pemilik rekening")}
-        </div> : fields.bankAccountNumber ? <dl className={layout.bankDetails}>
-          <div><dt>{t("Nama bank")}</dt><dd>{fields.bankName}</dd></div>
-          <div><dt>{t("Nomor rekening")}</dt><dd>{fields.bankAccountNumber}</dd></div>
-          <div><dt>{t("Nama pemilik rekening")}</dt><dd>{fields.bankAccountHolder}</dd></div>
-        </dl> : <p className={s.muted}>
-          {t("Isi rekening BinaHub di SKP agar tercantum pada Invoice.")} <Link href={docPath(id, "skp")}>{t("Buka SKP")}</Link>
-        </p>}
-        <label className={s.field}>{t("Catatan pembayaran (opsional)")}
-          <textarea rows={2} maxLength={1000} value={fields.paymentInstructions} onChange={e => set("paymentInstructions", e.target.value)}
-            placeholder={t("Cantumkan instruksi pembayaran yang telah dikonfirmasi oleh tim BinaHub.")} />
-        </label>
-      </section>}
     </fieldset>
     <div className={layout.footer}>
       {error && <p className={s.error} role="alert">{t(error)}</p>}
@@ -285,6 +281,10 @@ function DocumentForm({ id, editor, endpoint, onTerm, reload }: {
         <button type="button" className={s.button} disabled={busy || dirty || !saved || saved.stale} onClick={download}>
           <Download size={16} aria-hidden="true" />{t("Unduh PDF draf")}
         </button>
+        {saved && !saved.stale && !dirty && !busy && <Link
+          href={workUrl(id, documentsDestination, from)} className={s.button}>
+          {t("Lihat dokumen per termin")}<ArrowRight size={16} aria-hidden="true" />
+        </Link>}
         {dirty && <button type="button" className={s.button} disabled={busy} onClick={() => setFields(initial)}>{t("Batalkan perubahan")}</button>}
         {error && !dirty && <button type="button" className={s.button} disabled={busy} onClick={reload}>{t("Muat ulang")}</button>}
       </div>

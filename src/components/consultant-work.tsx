@@ -35,13 +35,13 @@ import {
 import { ConsultantPending, ConsultantReads, consultantAgendaPath, consultantDetailUrl, consultantDirectoryUrl, useConsultantClock, useConsultantData } from "./consultant-data";
 import { useConsultant } from "./consultant-shell";
 import { ConsultantContext } from "./consultant-context";
-import { ConsultantDocumentLinks } from "./consultant-document-workspace";
+import { ConsultantDocumentOverview } from "./consultant-document-overview";
 import { referralChannelLabels } from "@/lib/consultant-client";
 import s from "./consultant.module.css";
 import proposalLayout from "./consultant-proposal-composer.module.css";
 import { useConsultantLocale } from "@/components/consultant-language";
 import {
-  agendaPath, canAttachProposal, readWorkDestination, safeWorkReturn,
+  agendaPath, canAttachProposal, documentsDestination, readWorkDestination, safeWorkReturn,
   workAction, workSections, workTabAttention, workUrl, type WorkDestination, type WorkSection,
 } from "@/lib/consultant-workflow";
 
@@ -398,6 +398,11 @@ export function ConsultantWork({ id }: { id: string }) {
   const preparation = data.workspace?.delivery_preparation;
   const canPrepare = canOperate && r.stage !== "lost" && !handoff;
   const eligibleHandoff = canPrepare && Boolean(sentProposal && preparation?.confirmed && preparation.proposalId === sentProposal.id);
+  const documentAgreement = handoff?.delivery ?? preparation;
+  const documentProposal = data.proposals.find(p => p.id === documentAgreement?.proposalId && p.status === "sent");
+  const documentState = !canOperate ? "assignment" : r.stage === "lost" ? "closed"
+    : documentAgreement?.confirmed && documentAgreement.startDate && documentAgreement.endDate && documentProposal ? "ready"
+      : (sentProposal || documentProposal) ? "agreement" : "proposal";
   const brief = handoff?.delivery ?? (eligibleHandoff ? preparation : null);
   const actionable = !informational && !waiting && !(section === "handoff" && eligibleHandoff);
   const handoffProposal = handoff ? data.proposals.find((p) => p.id === handoff.proposalId) : sentProposal;
@@ -421,7 +426,7 @@ export function ConsultantWork({ id }: { id: string }) {
           onClick={work.reload}
         >{t("Perbarui")}</button>
       </ConsultantHeading>
-      <section className={`${s.nextStep} ${guide.context}`} data-priority={nextPriority} aria-labelledby="work-next-title">
+      {section !== "documents" && <section className={`${s.nextStep} ${guide.context}`} data-priority={nextPriority} aria-labelledby="work-next-title">
         <div>
           <p className={s.priorityLabel} id="work-next-title">
             {next.priority && <CircleAlert size={16} aria-hidden="true" />}
@@ -443,7 +448,7 @@ export function ConsultantWork({ id }: { id: string }) {
             <button type="button" className={s.button} disabled={dirty || busy}
               onClick={() => move({ section: "preparation", target: "preparation" })}>{t("Siapkan kesepakatan pelaksanaan")}</button>}
         </div>
-      </section>
+      </section>}
       <ConsultantContext record={r} />
       {!!data.referralHistory?.length && <details className={s.panel}>
         <summary className="cursor-pointer font-semibold">{t("Riwayat referral")}</summary>
@@ -471,7 +476,7 @@ export function ConsultantWork({ id }: { id: string }) {
                 aria-current={section === tab ? "page" : undefined}
                 aria-describedby={descriptionId}
                 disabled={section !== tab && (dirty || busy)}
-                onClick={() => move(badge?.destination ?? { section: tab })}
+                onClick={() => move(badge?.destination ?? (tab === "documents" ? documentsDestination : { section: tab }))}
               >
                 <span>{t(workSections[tab])}</span>
                 {badge && <span aria-hidden="true" className={s.tabAttention} data-urgent={badge.urgent || undefined} title={t(badge.reason)}>!</span>}
@@ -1088,7 +1093,13 @@ export function ConsultantWork({ id }: { id: string }) {
       )}
       {section === "preparation" && (
         <section className={s.panel} id="work-preparation" tabIndex={-1}>
-          <h2>{t("Persiapan deal")}</h2>
+          <div className={s.heading}>
+            <h2>{t("Persiapan deal")}</h2>
+            {documentState === "ready" && <button className={s.button} type="button" disabled={busy || dirty}
+              onClick={() => move(documentsDestination)}>
+              {t("Buka dokumen")}<ArrowRight size={16} aria-hidden="true" />
+            </button>}
+          </div>
           {canPrepare || preparation ? (
             <DeliveryPreparationForm
               key={String(data.workspace?.version) + ":" + (sentProposal?.id ?? "")}
@@ -1105,8 +1116,10 @@ export function ConsultantWork({ id }: { id: string }) {
               }, "Persiapan deal tersimpan.")}
             />
           ) : <p className={s.muted}>{t("Belum ada persiapan deal yang tercatat.")}</p>}
-          {eligibleHandoff && <ConsultantDocumentLinks id={id} />}
         </section>
+      )}
+      {section === "documents" && (
+        <ConsultantDocumentOverview id={id} from={returnTo} state={documentState} canHandoff={eligibleHandoff} onMove={move} />
       )}
       {section === "handoff" && (
         <section className={`${s.panel} ${guide.context}`} id="work-handoff" tabIndex={-1}>
@@ -1115,7 +1128,10 @@ export function ConsultantWork({ id }: { id: string }) {
             <>
               <p className={s.muted}>{t("Diserahkan ke admin pada {0}", [consultantDate(handoff.requestedAt, locale)])}</p>
               <p className="mt-2 whitespace-pre-line">{handoff.note}</p>
-              {canOperate && handoff.delivery?.confirmed && <ConsultantDocumentLinks id={id} />}
+              {documentState === "ready" && <button className={s.button + " mt-3"} type="button"
+                onClick={() => move(documentsDestination)}>
+                {t("Buka dokumen")}<ArrowRight size={16} aria-hidden="true" />
+              </button>}
             </>
           ) : (
             <p className={s.muted}>{eligibleHandoff

@@ -6,6 +6,17 @@ export type ConsultantSession = {
   role: string;
 };
 export type ConsultantMember = { id: string; name: string; active: boolean };
+export type ConsultantPaymentTerm = { name: string; amountIdr: number; dueOn: string; basis: "advance" | "after_delivery" };
+export type ConsultantDocumentStatus = { revision: number; updatedAt: string; stale: boolean };
+export type ConsultantDocumentProgress = {
+  total: number;
+  skp: ConsultantDocumentStatus | null;
+  terms: (ConsultantPaymentTerm & {
+    index: number;
+    invoice: ConsultantDocumentStatus | null;
+    bap: ConsultantDocumentStatus | null;
+  })[];
+};
 export type ConsultantOrigin = {
   kind: "recommendation" | "assessment_team" | "assessment_individual" | "inquiry" | "consultation" | "outbound" | "unknown";
   label: string;

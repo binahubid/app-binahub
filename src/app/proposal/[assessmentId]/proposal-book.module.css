@@ -6,8 +6,8 @@
   filter: drop-shadow(0 23px 28px rgb(29 43 58 / 11%));
 }
 .sheet {
-  background: #fffdfa;
-  box-shadow: inset -1px 0 0 #e8e5dc, 0 1px 2px rgb(23 41 65 / 8%);
+  background: #eff7f0;
+  box-shadow: inset -1px 0 0 #cde0d6, 0 1px 2px rgb(23 41 65 / 8%);
   backface-visibility: hidden;
   transform-style: preserve-3d;
 }
@@ -23,40 +23,48 @@
   .sheet { transition: none !important; }
 }
 
-.coverTitle {
+.cover {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  margin: auto 0;
-  min-height: 184px;
-  padding: clamp(1rem, 4vw, 2.25rem) clamp(86px, 20%, 148px) clamp(1rem, 4vw, 2.25rem) clamp(1rem, 4vw, 2.25rem);
-  border: 1px solid #cce1d8;
-  border-radius: 8px;
-  background: linear-gradient(110deg, #f4f8f3 30%, #e9f5ed 78%, #ccdfdc);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  min-height: 100%;
+  padding: clamp(1.5rem, 5vw, 3rem);
+  color: #153c39;
+  background: linear-gradient(112deg, #f1f8f1 25%, #eaf5ed 65%, #daeee8);
 }
 
-.coverTitle::before,
-.coverTitle::after {
+.cover::before,
+.cover::after {
   position: absolute;
   content: "";
   z-index: -1;
   pointer-events: none;
-  aspect-ratio: 1;
-  width: 44%;
-  right: -12%;
-  bottom: -40%;
-  border-radius: 50%;
+  aspect-ratio: 1 / 1.18;
+  width: 46%;
+  inset: auto -12% -9% auto;
+  border-radius: 47%;
+  transform: rotate(37deg);
 }
-.coverTitle::before {
-  border: clamp(18px, 5vw, 34px) solid #75a79d;
-  box-shadow: 0 0 0 14px #c5ddd4;
+.cover::before {
+  border: clamp(20px, 6vw, 48px) solid #72a596;
 }
-.coverTitle::after {
-  right: -9%;
-  bottom: -23%;
-  border: 1px solid #51877e;
-  box-shadow: 0 0 0 8px rgb(255 255 255 / 45%);
+.cover::after {
+  inset: auto -29% -24% auto;
+  border: clamp(16px, 4vw, 32px) solid #a4c6ab;
 }
+
+.coverIdentity {
+  width: min(100%, 22rem);
+  padding-top: .8rem;
+  border-top: 1px solid #8caea6;
+  background: linear-gradient(90deg, #edf6ed 75%, transparent);
+}
+
 @media (max-width: 520px) {
-  .coverTitle { padding-inline-end: 62px; }
+  .cover::before, .cover::after { opacity: .42; }
+  .coverIdentity { background: transparent; }
 }

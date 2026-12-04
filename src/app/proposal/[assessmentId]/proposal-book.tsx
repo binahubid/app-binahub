@@ -178,24 +178,23 @@ export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downlo
   }, [changePage, page]);
 
   const content = [
-    <div key="cover" className="flex h-full flex-col">
-      <div className="flex items-start justify-between gap-4"><ProposalBrand /><span className="text-right text-[10px] font-semibold uppercase tracking-[0.16em] text-[#87909A]">Signature Solutions</span></div>
-      <div className={styles.coverTitle}>
-        <p className="text-xs font-semibold text-[#255D5B]">{t.confidential}</p>
-        <h1 className="mt-4 max-w-[30rem] text-balance text-[clamp(1.85rem,6vw,3.8rem)] font-bold leading-[1.08] tracking-[-0.035em] text-[#103747]">{title}</h1>
-        <p className="mt-5 max-w-[29rem] text-sm leading-6 text-[#315A62] sm:text-lg">{proposal.proposedProgram || "BinaHub Signature Solutions"}</p>
+    <div key="cover" className={styles.cover}>
+      <div className="flex items-start justify-between gap-4"><ProposalBrand /><span className="pt-1 text-right text-xs font-semibold text-[#305f56]">{date}</span></div>
+      <div>
+        <h1 className="max-w-[8ch] text-[clamp(2.65rem,8vw,5.25rem)] font-bold leading-[1.02] tracking-[-0.055em]">{title}</h1>
+        <p className="mt-5 max-w-[20rem] text-sm font-medium leading-6 text-[#315a62] sm:text-base">{proposal.proposedProgram || "BinaHub Signature Solutions"}</p>
       </div>
-      <div className="space-y-3 border-t border-[#DDDAD2] pt-6 text-sm"><div className="flex justify-between gap-5"><span className="text-[#7B8794]">{t.preparedFor}</span><strong className="text-right font-medium text-[#172941]">{view.company}</strong></div><div className="flex justify-between gap-5"><span className="text-[#7B8794]">{t.issued}</span><span className="text-right text-[#172941]">{date}</span></div></div>
+      <div className={styles.coverIdentity}><p className="text-xs font-semibold text-[#315a62]">{t.preparedFor}</p><p className="mt-2 break-words text-base font-bold">{view.company}</p></div>
     </div>,
     <div key="context" className="flex min-h-full flex-col"><PageHeading number={pageNumber(1)} title={t.summary} /><p className="max-w-[37rem] font-serif text-[clamp(1.1rem,2vw,1.45rem)] leading-[1.6] text-[#27384A]">{proposal.opening || t.about}</p>{view.challenge && <div className="mt-10 rounded-[6px] border border-[#CBE3DA] bg-[#EAF5EF] px-5 py-5"><p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#8E6B3C]">{t.context}</p><p className="mt-3 text-sm leading-7 text-[#4A5869]">{view.challenge}</p></div>}<Folio label={pages[1]} number={2} total={pages.length} /></div>,
     <div key="solutions" className="flex min-h-full flex-col">
       <PageHeading number={pageNumber(2)} title={t.solutions} />
       {solutions.length > 0 ? <div className="space-y-6">
         {solutions.map((solution, index) => (
-          <section key={`${solution.code}-${index}`} className="border-t border-[#DCD9D1] pt-5">
+          <section key={`${solution.code}-${index}`} className="border-t border-[#8CADA1] bg-[#F9FCF8] p-4 sm:p-5">
             <div className="flex items-baseline gap-4">
-              <span className="font-serif text-xl text-[#A37637]">{solution.code || String(index + 1).padStart(2, "0")}</span>
-              <h3 className="font-serif text-xl text-[#172941]">{view.locale === "en" ? solution.nameEn || solution.name : solution.name}</h3>
+              {solution.code && <span className="shrink-0 text-sm font-semibold text-[#32655A]">{solution.code}</span>}
+              <h3 className="text-xl font-bold text-[#153C39]">{view.locale === "en" ? solution.nameEn || solution.name : solution.name}</h3>
             </div>
             <p className="mt-2 text-sm leading-6 text-[#556477]">{view.locale === "en" ? solution.focusEn || solution.focus : solution.focus}</p>
             {solution.benefits?.length ? <div className="mt-4"><BulletList items={solution.benefits} /></div> : null}
@@ -221,7 +220,7 @@ export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downlo
       <div className="mb-3 flex items-center justify-between gap-4 text-[11px] font-medium text-[#6B7683]"><span>{pages[page]} · {page + 1} / {pages.length}</span><span className="hidden sm:inline">{t.keyboard}</span></div>
       <div className={`${styles.book} relative mx-auto h-[min(76vh,850px)] min-h-[550px] max-w-[760px] sm:min-h-[610px]`} onTouchStart={(event) => { touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }} onTouchEnd={(event) => { const start = touchStart.current; touchStart.current = null; if (!start) return; const dx = event.changedTouches[0].clientX - start.x; const dy = event.changedTouches[0].clientY - start.y; if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.3) changePage(page + (dx < 0 ? 1 : -1)); }}>
         <AnimatePresence mode="wait" initial={false}>
-          <motion.article key={page} className={`${styles.sheet} absolute inset-0 overflow-y-auto px-7 py-8 sm:px-12 sm:py-11`} initial={reducedMotion ? false : { rotateY: direction > 0 ? 20 : -20, opacity: 0.3 }} animate={{ rotateY: 0, opacity: 1 }} exit={reducedMotion ? { opacity: 0 } : { rotateY: direction > 0 ? -75 : 75, opacity: 0.2 }} transition={{ duration: reducedMotion ? 0 : 0.46, ease: [0.22, 1, 0.36, 1] }} aria-label={`${pages[page]}, ${page + 1} / ${pages.length}`}>
+          <motion.article key={page} className={`${styles.sheet} absolute inset-0 overflow-y-auto ${page > 0 ? "px-7 py-8 sm:px-12 sm:py-11" : ""}`} initial={reducedMotion ? false : { rotateY: direction > 0 ? 20 : -20, opacity: 0.3 }} animate={{ rotateY: 0, opacity: 1 }} exit={reducedMotion ? { opacity: 0 } : { rotateY: direction > 0 ? -75 : 75, opacity: 0.2 }} transition={{ duration: reducedMotion ? 0 : 0.46, ease: [0.22, 1, 0.36, 1] }} aria-label={`${pages[page]}, ${page + 1} / ${pages.length}`}>
             {content[page]}
           </motion.article>
         </AnimatePresence>

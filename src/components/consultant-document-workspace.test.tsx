@@ -50,9 +50,14 @@ describe("consultant commercial documents", () => {
     expect(download).toBeDisabled();
     const wording = "Nilai pekerjaan [[NILAI]]\nSesuai kesepakatan [[TERMIN]]\nSertakan materi peserta.";
     fireEvent.change(screen.getByRole("textbox", { name: "Edit teks draf" }), { target: { value: wording } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Nama bank" }), { target: { value: "Bank Contoh" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Nomor rekening" }), { target: { value: "001 2345 6789" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Nama pemilik rekening" }), { target: { value: "PT Contoh Karya" } });
     fireEvent.click(screen.getByRole("button", { name: "Simpan draf" }));
     expect(consultantRequest).toHaveBeenCalledWith(`/api/konsultan/${id}/documents`, expect.objectContaining({
-      proposalId, workspaceVersion: 6, kind: "skp", termIndex: 0, fields: expect.objectContaining({ wording }),
+      proposalId, workspaceVersion: 6, kind: "skp", termIndex: 0, fields: expect.objectContaining({
+        wording, bankName: "Bank Contoh", bankAccountNumber: "001 2345 6789", bankAccountHolder: "PT Contoh Karya",
+      }),
     }));
     await waitFor(() => expect(download).toBeEnabled());
     fireEvent.click(download);
@@ -67,12 +72,15 @@ describe("consultant commercial documents", () => {
         kind: "invoice", proposalId, proposalRevision: 3, workspaceVersion: 6, skpRevision: 1,
         company: fields.clientCompany, total, selectedTerm, term,
         availableTerms: [{ ...term, index: 1 }, { ...term, index: 2, name: "Pelunasan", basis: "after_delivery" }],
-        hasSkp: true, fields: { ...fields, title: "Invoice", terms: [], items: [
+        hasSkp: true, fields: { ...fields, title: "Invoice", bankName: "Bank Contoh",
+          bankAccountNumber: "00123456789", bankAccountHolder: "PT Contoh Karya", terms: [], items: [
           { description: "Tagihan dari SKP", quantity: 1, unitPriceIdr: term.amountIdr },
         ] }, saved: null,
       } };
     });
     render(<ConsultantLocaleProvider initialLocale="id"><ConsultantDocumentWorkspace kind="invoice" id={id} /></ConsultantLocaleProvider>);
+    expect(screen.getByText("00123456789")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Nomor rekening" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole("combobox", { name: "Termin pembayaran" }), { target: { value: "2" } });
     expect(mocks.load).toHaveBeenLastCalledWith(`/api/konsultan/${id}/documents?kind=invoice&term=2`);
     fireEvent.change(screen.getByRole("spinbutton", { name: "Harga satuan (Rp)" }), { target: { value: "10000000" } });

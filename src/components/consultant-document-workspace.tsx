@@ -22,8 +22,9 @@ type Item = { description: string; quantity: number; unitPriceIdr: number };
 type Fields = {
   title: string; number: string; issuedOn: string; issuedPlace: string;
   clientName: string; clientRole: string; clientCompany: string; clientAddress: string;
-  senderName: string; senderRole: string; senderCaption: string; clientCaption: string;
+  senderName: string; senderRole: string; senderDomicile?: string; senderCaption: string; clientCaption: string;
   purchaseOrder: string; paymentInstructions: string; wording: string;
+  bankName?: string; bankAccountHolder?: string; bankAccountNumber?: string;
   terms: Term[]; items: Item[];
 };
 type Saved = { revision: number; updatedAt: string; stale: boolean };
@@ -72,12 +73,12 @@ export function ConsultantDocumentWorkspace({ id, kind }: { id: string; kind: Do
     </section>}
     {editor.data && editor.data.selectedTerm !== null && <DocumentForm
       key={`${editor.data.proposalId}:${editor.data.selectedTerm}:${editor.data.workspaceVersion}:${editor.data.skpRevision}:${editor.data.saved?.revision}`}
-      editor={editor.data} endpoint={endpoint} onTerm={setTerm} reload={editor.reload} />}
+      id={id} editor={editor.data} endpoint={endpoint} onTerm={setTerm} reload={editor.reload} />}
   </div>;
 }
 
-function DocumentForm({ editor, endpoint, onTerm, reload }: {
-  editor: Editor; endpoint: string; onTerm: (term: number) => void; reload: () => void;
+function DocumentForm({ id, editor, endpoint, onTerm, reload }: {
+  id: string; editor: Editor; endpoint: string; onTerm: (term: number) => void; reload: () => void;
 }) {
   const { locale, t } = useConsultantLocale();
   const { kind, term, availableTerms } = editor;
@@ -92,9 +93,13 @@ function DocumentForm({ editor, endpoint, onTerm, reload }: {
   const skp = kind === "skp";
   const invoice = kind === "invoice";
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) => setFields(old => ({ ...old, [key]: value }));
-  const textField = (key: Exclude<keyof Fields, "terms" | "items">, label: string, opts: { required?: boolean; type?: string; max?: number } = {}) => (
+  const textField = (key: Exclude<keyof Fields, "terms" | "items">, label: string, opts: {
+    required?: boolean; type?: string; max?: number; numeric?: boolean;
+  } = {}) => (
     <label className={s.field}>{t(label)}
-      <input value={fields[key]} onChange={e => set(key, e.target.value)} type={opts.type ?? "text"} required={opts.required} maxLength={opts.max ?? 200} />
+      <input value={fields[key] ?? ""} onChange={e => set(key, e.target.value)} type={opts.type ?? "text"}
+        inputMode={opts.numeric ? "numeric" : undefined} pattern={opts.numeric ? "[0-9\\s\\-]*" : undefined}
+        required={opts.required} maxLength={opts.max ?? 200} />
     </label>
   );
   const updateTerm = (index: number, patch: Partial<Term>) =>
@@ -168,9 +173,10 @@ function DocumentForm({ editor, endpoint, onTerm, reload }: {
           {textField("clientName", "Nama perwakilan klien", { required: true })}
           {textField("clientCompany", "Perusahaan klien", { required: true })}
           {textField("clientRole", "Jabatan perwakilan klien", { max: 400 })}
-          {textField("clientAddress", "Alamat klien", { max: 400 })}
+          {textField("clientAddress", kind === "bap" ? "Kedudukan klien" : "Alamat klien", { max: 400 })}
           {textField("senderName", "Nama penanda tangan BinaHub", { required: true })}
           {textField("senderRole", "Jabatan penanda tangan BinaHub", { max: 400 })}
+          {kind === "bap" && textField("senderDomicile", "Kedudukan BinaHub", { max: 400 })}
           {textField("senderCaption", "Label tanda tangan BinaHub", { required: true })}
           {!invoice && textField("clientCaption", "Label tanda tangan klien", { required: kind === "bap" })}
         </div>
@@ -249,11 +255,25 @@ function DocumentForm({ editor, endpoint, onTerm, reload }: {
         {!invoice && <p id="document-template-hint" className={s.muted}>{t(skp
           ? "Pertahankan [[NILAI]] dan [[TERMIN]] masing-masing sekali. PDF akan mengisinya dari nilai proposal dan termin. Gunakan ## untuk judul bagian dan - untuk poin."
           : "Pertahankan [[NILAI]] sekali agar nominal diambil dari termin SKP. Isi tanggal, kegiatan yang selesai, dan rincian serah terima.")}</p>}
-        {kind !== "bap" && <label className={s.field}>{t("Instruksi pembayaran BinaHub (opsional)")}
+      </section>
+      {kind !== "bap" && <section className={s.panel}>
+        <h2>{t("Instruksi Pembayaran")}</h2>
+        {skp ? <div className={layout.fields}>
+          {textField("bankName", "Nama bank")}
+          {textField("bankAccountNumber", "Nomor rekening", { max: 40, numeric: true })}
+          {textField("bankAccountHolder", "Nama pemilik rekening")}
+        </div> : fields.bankAccountNumber ? <dl className={layout.bankDetails}>
+          <div><dt>{t("Nama bank")}</dt><dd>{fields.bankName}</dd></div>
+          <div><dt>{t("Nomor rekening")}</dt><dd>{fields.bankAccountNumber}</dd></div>
+          <div><dt>{t("Nama pemilik rekening")}</dt><dd>{fields.bankAccountHolder}</dd></div>
+        </dl> : <p className={s.muted}>
+          {t("Isi rekening BinaHub di SKP agar tercantum pada Invoice.")} <Link href={docPath(id, "skp")}>{t("Buka SKP")}</Link>
+        </p>}
+        <label className={s.field}>{t("Catatan pembayaran (opsional)")}
           <textarea rows={2} maxLength={1000} value={fields.paymentInstructions} onChange={e => set("paymentInstructions", e.target.value)}
             placeholder={t("Cantumkan instruksi pembayaran yang telah dikonfirmasi oleh tim BinaHub.")} />
-        </label>}
-      </section>
+        </label>
+      </section>}
     </fieldset>
     <div className={layout.footer}>
       {error && <p className={s.error} role="alert">{t(error)}</p>}

@@ -1108,5 +1108,14 @@
   "Jumlah semua termin harus sama dengan nilai proposal yang disepakati.": "The installments must add up to the agreed proposal value.",
   "Jumlah seluruh baris tagihan harus sama dengan nilai termin di SKP.": "The line items must add up to the agreed installment amount.",
   "Tanggal invoice tidak boleh setelah jatuh tempo termin.": "The invoice date must be on or before the installment due date.",
-  "SKP berubah. Muat ulang dan tinjau draf berdasarkan SKP terbaru.": "The work confirmation has changed. Reload and review the draft against the latest version."
+  "SKP berubah. Muat ulang dan tinjau draf berdasarkan SKP terbaru.": "The work confirmation has changed. Reload and review the draft against the latest version.",
+  "Kedudukan klien": "Client's registered location",
+  "Kedudukan BinaHub": "BinaHub's registered location",
+  "Instruksi Pembayaran": "Payment instructions",
+  "Nama bank": "Bank name",
+  "Nomor rekening": "Account number",
+  "Nama pemilik rekening": "Account holder",
+  "Isi rekening BinaHub di SKP agar tercantum pada Invoice.": "Enter BinaHub's bank details in the SKP to include them on the invoice.",
+  "Catatan pembayaran (opsional)": "Payment note (optional)",
+  "Lengkapi nama bank, nomor rekening, dan nama pemilik rekening.": "Enter the bank name, account number, and account holder."
 }

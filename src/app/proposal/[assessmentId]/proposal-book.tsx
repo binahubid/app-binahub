@@ -151,15 +151,12 @@ export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downlo
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const t = copy[view.locale];
   const proposal = clientProposalCopy(view.proposal);
-  const isStandard = proposal.proposalType === "standard" && proposal.documentKind === "commercial";
   const discussion = proposal.consultationUrl;
-  const pages = discussion ? t.pages.filter((_, index) => index !== 4) : t.pages;
+  const pages = t.pages.filter((_, index) => index !== 4);
   const title = proposal.documentKind === "preliminary" && !discussion ? t.preliminary : t.proposal;
   const date = new Date(view.issuedAt).toLocaleDateString(view.locale === "en" ? "en-US" : "id-ID", { day: "numeric", month: "long", year: "numeric" });
   const solutions = proposal.selectedSolutions || [];
-  const estimate = new Intl.NumberFormat(view.locale === "en" ? "en-US" : "id-ID", {
-    style: "currency", currency: "IDR", maximumFractionDigits: 0,
-  });
+
   const lastPage = pages.length - 1;
   const pageNumber = (index: number) => `${String(index).padStart(2, "0")} / ${String(lastPage).padStart(2, "0")}`;
 
@@ -202,10 +199,7 @@ export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downlo
             </div>
             <p className="mt-2 text-sm leading-6 text-[#556477]">{view.locale === "en" ? solution.focusEn || solution.focus : solution.focus}</p>
             {solution.benefits?.length ? <div className="mt-4"><BulletList items={solution.benefits} /></div> : null}
-            {solution.estimateIdr != null ? <div className="mt-4 text-sm text-[#173560]">
-              <p className="font-semibold">{t.programEstimate} · {estimate.format(solution.estimateIdr)}</p>
-              {solution.estimateDays && <p className="mt-1 text-[#556477]">{t.estimateBasis(solution.estimateDays)}</p>}
-            </div> : discussion && <a href={discussion} className="mt-3 inline-flex min-h-11 items-center gap-2 font-semibold text-[#173560]" referrerPolicy="no-referrer">
+            {discussion && <a href={discussion} className="mt-3 inline-flex min-h-11 items-center gap-2 font-semibold text-[#173560]" referrerPolicy="no-referrer">
               {t.discussProgram}<ArrowRight size={16} aria-hidden="true" />
             </a>}
           </section>
@@ -217,10 +211,7 @@ export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downlo
       </div> : null}
       <Folio label={pages[2]} number={3} total={pages.length} />
     </div>,
-    <div key="delivery" className="flex min-h-full flex-col"><PageHeading number={pageNumber(3)} title={t.delivery} /><p className="text-sm leading-7 text-[#556477]">{t.deliveryBody}</p><h3 className="mb-5 mt-10 text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{isStandard ? t.standardScope : t.scope}</h3><BulletList items={proposal.scope || []} />{proposal.deliverables?.length ? <div className="mt-8"><h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{t.outputs}</h3><BulletList items={proposal.deliverables} /></div> : null}{proposal.timeline && <p className="mt-8 border-t border-[#DCD9D1] pt-5 text-sm text-[#556477]"><strong className="mr-3 text-[#172941]">{t.schedule}</strong>{proposal.timeline}</p>}<Folio label={pages[3]} number={4} total={pages.length} /></div>,
-    ...(discussion ? [] : [
-      <div key="investment" className="flex min-h-full flex-col"><PageHeading number={pageNumber(4)} title={t.investment} /><div className="border-y border-[#DCD9D1] py-6"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{(proposal.documentKind === "preliminary" || solutions.some(solution => solution.estimateIdr != null)) ? t.estimate : t.commercial}</p><p className="mt-5 font-serif text-[clamp(1.5rem,3.5vw,2.2rem)] leading-snug text-[#172941]">{proposal.investmentNote || (proposal.commercialSnapshot?.totalBeforeTax != null ? new Intl.NumberFormat(view.locale === "en" ? "en-US" : "id-ID", { style: "currency", currency: proposal.commercialSnapshot.currency || "IDR", maximumFractionDigits: 0 }).format(proposal.commercialSnapshot.totalBeforeTax) : t.note)}</p></div>{(proposal.commercialSnapshot?.items || []).length > 0 && <div className="mt-8 space-y-3">{proposal.commercialSnapshot?.items.map((item, index) => <div key={`${item.name}-${index}`} className="flex justify-between gap-4 border-b border-[#EEEAE3] pb-3 text-sm"><span className="text-[#334357]">{item.name}</span><span className="shrink-0 text-[#78818A]">× {item.quantity}</span></div>)}</div>}<p className="mt-8 text-xs leading-6 text-[#78818A]">{isStandard ? t.standardNote : t.note}</p>{proposal.commercialSnapshot?.validityDays && <p className="mt-3 text-xs text-[#78818A]">{t.validity} {proposal.commercialSnapshot.validityDays} {t.days}.</p>}<Folio label={pages[4]} number={5} total={pages.length} /></div>,
-    ]),
+    <div key="delivery" className="flex min-h-full flex-col"><PageHeading number={pageNumber(3)} title={t.delivery} /><p className="text-sm leading-7 text-[#556477]">{t.deliveryBody}</p><h3 className="mb-5 mt-10 text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{t.scope}</h3><BulletList items={proposal.scope || []} />{proposal.deliverables?.length ? <div className="mt-8"><h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{t.outputs}</h3><BulletList items={proposal.deliverables} /></div> : null}{proposal.timeline && <p className="mt-8 border-t border-[#DCD9D1] pt-5 text-sm text-[#556477]"><strong className="mr-3 text-[#172941]">{t.schedule}</strong>{proposal.timeline}</p>}<Folio label={pages[3]} number={4} total={pages.length} /></div>,
     <div key="next" className="flex min-h-full flex-col"><PageHeading number={pageNumber(lastPage)} title={t.next} /><p className="max-w-[35rem] font-serif text-[clamp(1.15rem,2.5vw,1.65rem)] leading-[1.55] text-[#27384A]">{proposal.nextStep || t.nextBody}</p>{discussion && <a href={discussion} className="mt-5 inline-flex min-h-11 items-center gap-2 font-semibold text-[#173560]" referrerPolicy="no-referrer">{t.discussWithBinaHub}<ArrowRight size={16} aria-hidden="true" /></a>}<div className="mt-12 border-t border-[#DCD9D1] pt-7"><p className="text-sm leading-7 text-[#556477]">{t.about}</p><ProposalBrand className="mt-8" /><p className="mt-1 text-xs text-[#78818A]">PT Binahub Solusi Transformasi</p></div><Folio label={pages[lastPage]} number={pages.length} total={pages.length} /></div>,
   ];
 

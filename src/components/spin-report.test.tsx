@@ -4,21 +4,20 @@ import { SpinReport } from './spin-report';
 import { spinSyntheticReport } from '@/test/fixtures/spin-report';
 
 describe('consulting report dashboard',()=>{
- it('also renders context and snapshot details as complete bullet lists',()=>{
+ it('uses context in the paragraph and removes repeated snapshot details',()=>{
   render(<SpinReport report={{...spinSyntheticReport,summary:{...spinSyntheticReport.summary,situation:'Konteks satu · Konteks dua'},snapshot:[{label:'Kebutuhan',value:'Kebutuhan A; Kebutuhan B'}]}}/>);
-  for(const text of ['Konteks satu','Konteks dua','Kebutuhan A','Kebutuhan B']) expect(screen.getByText(text).tagName).toBe('LI');
+  expect(screen.getByText('Konteks satu. Konteks dua.').tagName).toBe('P');
+  expect(screen.queryByText(/Kebutuhan A/)).not.toBeInTheDocument();
  });
- it('breaks dense summaries into readable points while keeping every detail available',()=>{
+ it('keeps the complete sequence of responses in the paragraph',()=>{
   render(<SpinReport report={{...spinSyntheticReport,summary:{...spinSyntheticReport.summary,problem:'Koordinasi belum lancar. · Informasi berbeda.; Proses berubah. · Dukungan terbatas. · Hambatan lainnya.'}}}/>);
-  expect(screen.getByText('Koordinasi belum lancar.').tagName).toBe('LI');
-  expect(screen.getByText('Lihat 2 poin lainnya').tagName).toBe('SUMMARY');
-  expect(screen.getByText('Dukungan terbatas.')).toBeInTheDocument();
+  expect(screen.getByText(/Koordinasi belum lancar.*Dukungan terbatas/).tagName).toBe('P');
  });
- it('connects need, outcomes, catalog program, competency focus and bounded investment',()=>{
+ it('connects need, outcomes and competencies without exposing a price',()=>{
   render(<SpinReport report={spinSyntheticReport}/>);
   expect(screen.getByRole('heading',{name:'Arah pengembangan, dalam satu pandangan'})).toBeInTheDocument();
   expect(screen.getByText('Meeting Leadership')).toBeInTheDocument();
-  expect(screen.getByText(/Rp\s*25\.000\.000/)).toBeInTheDocument();
+  expect(screen.queryByText(/Rp\s*25\.000\.000/)).not.toBeInTheDocument();
   expect(screen.getByText(/menggambarkan fokus pengembangan program/)).toBeInTheDocument();
   expect(screen.getByText('Lihat materi dan komponen program').tagName).toBe('SUMMARY');
  });

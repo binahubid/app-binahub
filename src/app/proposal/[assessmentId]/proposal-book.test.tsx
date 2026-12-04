@@ -21,16 +21,16 @@ describe("client proposal book", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Proposal Solusi");
     expect(document.body.textContent).not.toMatch(/proposal standar|proposal custom/i);
   });
-  it("cleans legacy investment wording while preserving the amount and duration", () => {
+  it("omits the legacy investment page and amount", () => {
     render(<ProposalBook view={view} downloadUrl="#test" />);
-    fireEvent.click(screen.getByRole("button", { name: "Investasi, 5 / 6" }));
-    expect(screen.getByText("Investasi program: Rp 25.000.000 untuk 1 hari pelaksanaan.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Investasi/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/25\.000\.000/)).not.toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/katalog|harga dasar|snapshot/i);
   });
   it("uses program scope rather than catalog terminology", () => {
     render(<ProposalBook view={view} downloadUrl="#test" />);
-    fireEvent.click(screen.getByRole("button", { name: "Pelaksanaan, 4 / 6" }));
-    expect(screen.getByRole("heading", { name: "Cakupan program" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pelaksanaan, 4 / 5" }));
+    expect(screen.getByRole("heading", { name: "Cakupan awal" })).toBeInTheDocument();
     expect(document.body.textContent).toContain("Durasi program: 1 hari.");
     expect(document.body.textContent).not.toMatch(/katalog|standar/i);
   });
@@ -38,7 +38,7 @@ describe("client proposal book", () => {
     render(<ProposalBook view={{ ...view, locale: "en" }} downloadUrl="#test" />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Solution Proposal");
   });
-  it("shows a standard estimate and a discussion action without an investment page for a mixed proposal", () => {
+  it("shows program benefits and a discussion action without prices", () => {
     const consultationUrl = "https://cal.com/binahub/konsultasi";
     render(<ProposalBook view={{
       ...view,
@@ -53,9 +53,9 @@ describe("client proposal book", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Proposal Solusi");
     expect(screen.queryByRole("button", { name: /^Investasi/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Solusi, 3 / 5" }));
-    expect(screen.getByText(/25\.000\.000/)).toBeInTheDocument();
+    expect(screen.queryByText(/25\.000\.000/)).not.toBeInTheDocument();
     expect(screen.getByText("Rencana pengembangan 90 hari")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Diskusikan program ini" })).toHaveAttribute("href", consultationUrl);
+    for (const link of screen.getAllByRole("link", { name: "Diskusikan program ini" })) expect(link).toHaveAttribute("href", consultationUrl);
     fireEvent.click(screen.getByRole("button", { name: "Langkah berikutnya, 5 / 5" }));
     expect(screen.getByRole("button", { name: "Halaman berikutnya" })).toBeDisabled();
   });

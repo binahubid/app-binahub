@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from 'react';
+import Image from 'next/image';
 import { ArrowDown, ArrowRight, CalendarDays } from 'lucide-react';
 import type { PEReport } from '@/lib/individual-assessment';
 import { PEProfileChart, formatPEScore } from './pe-profile-chart';
@@ -23,6 +24,7 @@ export function PEResult({ report, retentionUntil, headingLevel = 2, presentatio
   const target = (key: string) => `${prefix}-${key}`;
   return <section aria-label="Laporan Self Diagnostic individu" className={reference ? styles.report : 'mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900'}>
     <header className={reference ? styles.reportHeader : 'border-b border-slate-200 px-5 py-5 sm:px-8 sm:py-6'}>
+      <Image src="/brand/binahub-wordmark-tagline.png" alt="BinaHub" width={145} height={42} className="mb-5 h-auto w-[145px]" />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div><Title className="text-2xl font-semibold tracking-tight text-[#0B2C6B] sm:text-3xl">Hasil Self Diagnostic individu</Title>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Profil Anda, fokus latihan, dan langkah berikutnya dalam satu laporan.</p></div>
@@ -93,10 +95,7 @@ export function PEResult({ report, retentionUntil, headingLevel = 2, presentatio
       <section id={target('method')} aria-labelledby={target('method-heading')} className="scroll-mt-6 border-t border-slate-200 py-7 sm:py-8">
         <Heading id={target('method-heading')} className="text-xl font-semibold text-[#0B2C6B]">Catatan hasil</Heading>
         <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">{report.notice}</p>
-        {report.metadata && <details className="mt-4 text-sm leading-7 text-slate-600"><summary className="min-h-11 cursor-pointer py-2 font-medium text-[#0B2C6B]">Versi instrumen dan laporan</summary>
-          <dl className="grid gap-3 pb-3 sm:grid-cols-2">{[{ label: 'Instrumen', value: `${report.metadata.instrumentId} · ${report.metadata.instrumentVersion}` }, { label: 'Skoring', value: report.metadata.scoringVersion },
-            { label: 'Laporan', value: report.metadata.reportVersion }, { label: 'Aturan prioritas', value: report.metadata.priorityVersion }].map(item => <div key={item.label}><dt className="font-medium text-slate-800">{item.label}</dt><dd className="break-words">{item.value}</dd></div>)}</dl>
-        </details>}
+
       </section>
     </div>
     <footer className={reference ? styles.reportFooter : 'border-t border-slate-200 bg-slate-50 px-5 py-4 text-sm leading-6 text-slate-600 sm:px-8'}>

@@ -14,3 +14,11 @@
 @media(prefers-reduced-motion:reduce){.questionStep{animation:none}}
 .programAccess{min-width:0}.programAccess>h2{font-size:20px;font-weight:600;line-height:1.4;margin-bottom:12px}.programAccess>p{font-size:14px;line-height:1.8;color:#405779}.programAccess>section{margin-top:20px}
 .reviewList li{align-items:flex-start}.reviewContent{min-width:0;flex:1}.reviewContent h3{font-size:14px;font-weight:600;line-height:1.7;text-wrap:balance}.reviewChoices{display:grid;gap:10px;margin-top:12px}.reviewChoices dt{font-size:12px;font-weight:600;line-height:1.7;color:#0b2c6b}.reviewChoices dd{font-size:13px;line-height:1.8;color:#405779;overflow-wrap:anywhere}.reviewList .textButton{flex:none}.panel .narrative{max-width:72ch;margin-bottom:20px}
+
+.reportLogo{width:145px;height:auto;margin-bottom:12px}
+.choicePie{display:flex;flex-wrap:wrap;align-items:center;gap:24px;margin:24px 0;padding:20px;background:linear-gradient(115deg,#f0f7f4,#e5f1f6);border-radius:8px}
+.pieGraphic{width:124px;aspect-ratio:1;border-radius:50%;flex:none}
+.choicePie figcaption{color:#123e59;font-weight:700;margin-bottom:8px}
+.choicePie ul{padding:0;list-style:none;display:grid;gap:4px}
+.choicePie li{display:flex;align-items:center;gap:8px}
+.choicePie li span{width:10px;height:10px;flex:none}

@@ -120,7 +120,7 @@ function PEEmailResultBody({ id }: { id: string }) {
               </button>
             </form>
           </details>
-          <details className={styles.accessSecurity}><summary>Tentang keamanan akses</summary><p>Gunakan tautan pribadi dari email Anda. Sesi hasil dibatasi selama 30 menit; masa akses hasil dan ketentuan pembukaan ulang tercantum dalam email. Jangan membagikan tautan hasil kepada orang lain.</p></details>
+          <details className={styles.accessSecurity}><summary>Tentang keamanan akses</summary><p>Gunakan tautan pribadi dari email Anda. Gunakan tautan yang sama selama masa akses hasil berlaku. Jangan membagikan tautan hasil kepada orang lain.</p></details>
         </section></div>}
       {!hasResult && <p className={styles.support}>Butuh bantuan? <a href="mailto:admin@binahub.id">Hubungi BinaHub</a></p>}
     </div>

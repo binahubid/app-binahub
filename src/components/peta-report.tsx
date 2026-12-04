@@ -1,18 +1,37 @@
+import Image from 'next/image';
 import {useEffect,useId,useRef} from 'react';
 import {type PetaReportData,petaDate} from '@/lib/peta';
 import {petaNarrative} from '@/lib/peta-narrative';
 import styles from './peta.module.css';
 const descriptions={D:{title:'D — Mendorong penyelesaian',text:'Kecenderungan mengambil keputusan dan menggerakkan pekerjaan menuju hasil.'},I:{title:'I — Membangun pengaruh',text:'Kecenderungan bertukar gagasan dan melibatkan orang lain melalui komunikasi.'},S:{title:'S — Menjaga kerja sama',text:'Kecenderungan menjaga dukungan, kesinambungan, dan kerja sama.'},C:{title:'C — Memeriksa standar',text:'Kecenderungan memperhatikan ketelitian, bukti, dan standar pekerjaan.'}};
+const choiceColors = ['#153967', '#2D7264', '#B77A24', '#6887AE'];
+
+function ChoicePie({ rows }: { rows: PetaReportData['result']['rows'] }) {
+ const total = rows.reduce((sum, row) => sum + row.most, 0);
+ const segments = rows.map((row, index) => {
+   const previous = rows.slice(0, index).reduce((sum, item) => sum + item.most, 0);
+   const start = previous / Math.max(total, 1) * 360;
+   const end = (previous + row.most) / Math.max(total, 1) * 360;
+   return choiceColors[index] + ' ' + start + 'deg ' + end + 'deg';
+ });
+ return <figure className={styles.choicePie}>
+  <div aria-hidden="true" className={styles.pieGraphic} style={{background: 'conic-gradient(' + segments.join(',') + ')'}}/>
+  <div><figcaption>Distribusi pilihan paling sesuai</figcaption>
+    <ul>{rows.map((row, index) => <li key={row.dimension}><span aria-hidden="true" style={{backgroundColor:choiceColors[index]}}/>{descriptions[row.dimension].title} · {row.most} dari {total}</li>)}</ul>
+  </div>
+ </figure>;
+}
 export function PetaReport({report,headingLevel=1}:{report:PetaReportData;headingLevel?:1|2}){
  const id=useId(),{result}=report,heading=useRef<HTMLHeadingElement>(null),Heading=headingLevel===1?'h1':'h2';
  useEffect(()=>{heading.current?.focus();},[]);
  return <article className={styles.report} aria-labelledby={id+'-title'}>
-  <header className={styles.reportHeader}><Heading ref={heading} tabIndex={-1} id={id+'-title'}>Peta preferensi perilaku kerja Anda</Heading><p>Diselesaikan pada {petaDate(report.submittedAt)}</p>
+  <header className={styles.reportHeader}><Image src="/brand/binahub-wordmark-tagline.png" width={145} height={42} alt="BinaHub" className={styles.reportLogo} /><Heading ref={heading} tabIndex={-1} id={id+'-title'}>Peta preferensi perilaku kerja Anda</Heading><p>Diselesaikan pada {petaDate(report.submittedAt)}</p>
    <p className={styles.notice}><strong>Hasil merupakan kecenderungan pribadi/tabiat, bukan ukuran kemampuan/kompetensi.</strong> Skor menunjukkan pilihan relatif dalam diri Anda, bukan perbandingan antarpeserta atau label kepribadian permanen.</p>
   </header>
   <section className={styles.panel} aria-label="Ringkasan preferensi"><h2>Baca pola Anda secara utuh</h2>
    <p className={styles.narrative}>{petaNarrative(result)}</p>
    <p>Nilai positif bukan berarti lebih baik, dan nilai negatif bukan berarti kemampuan yang buruk.</p>
+   <ChoicePie rows={result.rows} />
    <div className={styles.charts}>
     <figure className={styles.chart} aria-labelledby={id+'-net'} aria-describedby={id+'-table'}><figcaption id={id+'-net'}>Selisih pilihan relatif</figcaption>
      <svg viewBox="0 0 360 240" role="img" aria-label="Selisih paling sesuai dikurangi paling kurang sesuai. Angka lengkap tersedia pada tabel.">

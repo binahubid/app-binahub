@@ -24,10 +24,39 @@
 }
 
 .coverTitle {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   margin: auto 0;
-  padding: clamp(1rem, 4vw, 2.25rem);
+  min-height: 184px;
+  padding: clamp(1rem, 4vw, 2.25rem) clamp(86px, 20%, 148px) clamp(1rem, 4vw, 2.25rem) clamp(1rem, 4vw, 2.25rem);
+  border: 1px solid #cce1d8;
   border-radius: 8px;
-  background: linear-gradient(90deg, rgb(7 26 56 / 95%), rgb(7 26 56 / 78%)),
-    linear-gradient(115deg,#f5f4ed 0%,#f5f4ed 58%,#accbbf 58%,#accbbf 70%,#164f48 70%);
-  background-color: #0b2c6b;
+  background: linear-gradient(110deg, #f4f8f3 30%, #e9f5ed 78%, #ccdfdc);
+}
+
+.coverTitle::before,
+.coverTitle::after {
+  position: absolute;
+  content: "";
+  z-index: -1;
+  pointer-events: none;
+  aspect-ratio: 1;
+  width: 44%;
+  right: -12%;
+  bottom: -40%;
+  border-radius: 50%;
+}
+.coverTitle::before {
+  border: clamp(18px, 5vw, 34px) solid #75a79d;
+  box-shadow: 0 0 0 14px #c5ddd4;
+}
+.coverTitle::after {
+  right: -9%;
+  bottom: -23%;
+  border: 1px solid #51877e;
+  box-shadow: 0 0 0 8px rgb(255 255 255 / 45%);
+}
+@media (max-width: 520px) {
+  .coverTitle { padding-inline-end: 62px; }
 }

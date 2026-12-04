@@ -181,13 +181,13 @@ export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downlo
     <div key="cover" className="flex h-full flex-col">
       <div className="flex items-start justify-between gap-4"><ProposalBrand /><span className="text-right text-[10px] font-semibold uppercase tracking-[0.16em] text-[#87909A]">Signature Solutions</span></div>
       <div className={styles.coverTitle}>
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#ffda92]">{t.confidential}</p>
-        <h1 className="mt-4 max-w-[30rem] text-balance font-serif text-[clamp(1.85rem,6vw,3.8rem)] leading-[1.08] tracking-[-0.035em] text-white">{title}</h1>
-        <p className="mt-5 max-w-[29rem] text-sm leading-6 text-[#eaf2ff] sm:text-lg">{proposal.proposedProgram || "BinaHub Signature Solutions"}</p>
+        <p className="text-xs font-semibold text-[#255D5B]">{t.confidential}</p>
+        <h1 className="mt-4 max-w-[30rem] text-balance text-[clamp(1.85rem,6vw,3.8rem)] font-bold leading-[1.08] tracking-[-0.035em] text-[#103747]">{title}</h1>
+        <p className="mt-5 max-w-[29rem] text-sm leading-6 text-[#315A62] sm:text-lg">{proposal.proposedProgram || "BinaHub Signature Solutions"}</p>
       </div>
       <div className="space-y-3 border-t border-[#DDDAD2] pt-6 text-sm"><div className="flex justify-between gap-5"><span className="text-[#7B8794]">{t.preparedFor}</span><strong className="text-right font-medium text-[#172941]">{view.company}</strong></div><div className="flex justify-between gap-5"><span className="text-[#7B8794]">{t.issued}</span><span className="text-right text-[#172941]">{date}</span></div></div>
     </div>,
-    <div key="context" className="flex min-h-full flex-col"><PageHeading number={pageNumber(1)} title={t.summary} /><p className="max-w-[37rem] font-serif text-[clamp(1.1rem,2vw,1.45rem)] leading-[1.6] text-[#27384A]">{proposal.opening || t.about}</p>{view.challenge && <div className="mt-10 border-l-2 border-[#B78742] bg-[#F7F5F0] px-5 py-5"><p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#8E6B3C]">{t.context}</p><p className="mt-3 text-sm leading-7 text-[#4A5869]">{view.challenge}</p></div>}<Folio label={pages[1]} number={2} total={pages.length} /></div>,
+    <div key="context" className="flex min-h-full flex-col"><PageHeading number={pageNumber(1)} title={t.summary} /><p className="max-w-[37rem] font-serif text-[clamp(1.1rem,2vw,1.45rem)] leading-[1.6] text-[#27384A]">{proposal.opening || t.about}</p>{view.challenge && <div className="mt-10 rounded-[6px] border border-[#CBE3DA] bg-[#EAF5EF] px-5 py-5"><p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#8E6B3C]">{t.context}</p><p className="mt-3 text-sm leading-7 text-[#4A5869]">{view.challenge}</p></div>}<Folio label={pages[1]} number={2} total={pages.length} /></div>,
     <div key="solutions" className="flex min-h-full flex-col">
       <PageHeading number={pageNumber(2)} title={t.solutions} />
       {solutions.length > 0 ? <div className="space-y-6">

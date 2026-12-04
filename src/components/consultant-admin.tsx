@@ -18,6 +18,7 @@ import s from "./consultant.module.css";
 import guide from "./work-guide.module.css";
 import { WorkGuideHint } from "./work-guide";
 import { ConsultantDiscountQueue } from "./consultant-discount-queue";
+import { ConsultantSkpQueue } from "./consultant-skp-queue";
 
 type Member = {
   user_id: string;
@@ -42,6 +43,7 @@ const tabs = [
   "Keanggotaan",
   "Penugasan",
   "Persetujuan diskon",
+  "Tanda tangan SKP",
   "Serah terima",
   "Materi",
 ] as const;
@@ -153,6 +155,7 @@ export function ConsultantAdmin() {
         </p>
       )}
       {tab === "Persetujuan diskon" && <ConsultantDiscountQueue />}
+      {tab === "Tanda tangan SKP" && <ConsultantSkpQueue />}
       {tab === "Keanggotaan" && (
         <section className={s.panel}>
           <div className={s.heading}>

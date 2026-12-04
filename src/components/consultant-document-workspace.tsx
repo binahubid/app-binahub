@@ -5,10 +5,11 @@ import { useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Download, Plus, Save, Trash2 } from "lucide-react";
 import {
   consultantDate, consultantMoney, consultantRequest, downloadConsultantFile,
-  type ConsultantDocumentStatus, type ConsultantPaymentTerm,
+  type ConsultantDocumentIssue, type ConsultantDocumentStatus, type ConsultantPaymentTerm,
 } from "@/lib/consultant-client";
 import { consultantDocumentPath, documentsDestination, workUrl, type ConsultantDocumentKind } from "@/lib/consultant-workflow";
 import { ConsultantPending, useConsultantData } from "./consultant-data";
+import { ConsultantDocumentDelivery } from "./consultant-document-delivery";
 import { useConsultantLocale } from "./consultant-language";
 import s from "./consultant.module.css";
 import layout from "./consultant-document-workspace.module.css";
@@ -33,6 +34,7 @@ type Editor = {
   kind: ConsultantDocumentKind; proposalId: string; proposalRevision: number; workspaceVersion: number; skpRevision: number | null;
   company: string; total: number; selectedTerm: number | null; term?: Term; availableTerms: (Term & { index: number })[];
   hasSkp: boolean; fields: Fields; saved: Saved | null;
+  delivery?: { available: boolean; issue: ConsultantDocumentIssue | null; blockedBy: string | null };
 };
 
 export function ConsultantDocumentWorkspace({ id, kind, from, initialTerm }: {
@@ -89,12 +91,14 @@ function DocumentForm({ id, from, editor, endpoint, onTerm, reload }: {
   const dirty = fields !== initial;
   const skp = kind === "skp";
   const invoice = kind === "invoice";
+  const delivery = editor.delivery;
+  const locked = Boolean(delivery?.issue);
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) => setFields(old => ({ ...old, [key]: value }));
   const textField = (key: Exclude<keyof Fields, "terms" | "items">, label: string, opts: {
-    required?: boolean; type?: string; max?: number; numeric?: boolean;
+    required?: boolean; type?: string; max?: number; numeric?: boolean; readOnly?: boolean;
   } = {}) => (
     <label className={s.field}>{t(label)}
-      <input value={fields[key] ?? ""} onChange={e => set(key, e.target.value)} type={opts.type ?? "text"}
+      <input value={fields[key] ?? ""} onChange={e => set(key, e.target.value)} type={opts.type ?? "text"} readOnly={opts.readOnly}
         inputMode={opts.numeric ? "numeric" : undefined} pattern={opts.numeric ? "[0-9\\s\\-]*" : undefined}
         required={opts.required} maxLength={opts.max ?? 200} />
     </label>
@@ -120,6 +124,7 @@ function DocumentForm({ id, from, editor, endpoint, onTerm, reload }: {
   }
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (locked) return;
     void run(async () => {
       const record = await consultantRequest<Saved>(endpoint, {
         kind, termIndex: editor.selectedTerm, proposalId: editor.proposalId, workspaceVersion: editor.workspaceVersion,
@@ -128,6 +133,7 @@ function DocumentForm({ id, from, editor, endpoint, onTerm, reload }: {
       setSaved(record);
       setInitial(fields);
       setMessage("Draf tersimpan.");
+      if (delivery?.available) reload();
     });
   }
   function download() {
@@ -139,7 +145,13 @@ function DocumentForm({ id, from, editor, endpoint, onTerm, reload }: {
     });
   }
 
-  return <form className={layout.form} onSubmit={save}>
+  return <>
+  {saved?.id && delivery?.available && !saved.stale && editor.selectedTerm !== null &&
+    <ConsultantDocumentDelivery id={id} from={from} endpoint={endpoint}
+      selection={{ kind, termIndex: editor.selectedTerm, documentId: saved.id, revision: saved.revision }}
+      issue={delivery.issue} blockedBy={delivery.blockedBy} disabled={dirty || busy}
+      reload={reload} download={download} />}
+  <form className={layout.form} onSubmit={save}>
     <div className={layout.context}>
       <div><p className={s.muted}>{t(skp ? "Nilai proposal yang disepakati" : "Nilai termin dari SKP")}</p>
         <strong className={layout.amount}>{consultantMoney(expected)}</strong></div>
@@ -153,7 +165,7 @@ function DocumentForm({ id, from, editor, endpoint, onTerm, reload }: {
       }).format(new Date(term.dueOn + "T00:00:00Z"))}</strong></p>}
     </div>
     {saved?.stale && <p className={s.notice} role="status">{t("SKP sudah berubah. Tinjau nilai dan rincian, lalu simpan ulang draf ini.")}</p>}
-    <fieldset className={layout.fieldset} disabled={busy}>
+    <fieldset className={layout.fieldset} disabled={busy || locked} hidden={locked}>
       <section className={s.panel}>
         <h2>{t("Rincian dokumen")}</h2>
         <div className={layout.fields}>
@@ -171,8 +183,8 @@ function DocumentForm({ id, from, editor, endpoint, onTerm, reload }: {
           {textField("clientCompany", "Perusahaan klien", { required: true })}
           {textField("clientRole", "Jabatan perwakilan klien", { max: 400 })}
           {textField("clientAddress", kind === "bap" ? "Kedudukan klien" : "Alamat klien", { max: 400 })}
-          {textField("senderName", "Nama penanda tangan BinaHub", { required: true })}
-          {textField("senderRole", "Jabatan penanda tangan BinaHub", { max: 400 })}
+          {textField("senderName", "Nama penanda tangan BinaHub", { required: true, readOnly: skp })}
+          {textField("senderRole", "Jabatan penanda tangan BinaHub", { max: 400, readOnly: skp })}
           {kind === "bap" && textField("senderDomicile", "Kedudukan BinaHub", { max: 400 })}
           {textField("senderCaption", "Label tanda tangan BinaHub", { required: true })}
           {!invoice && textField("clientCaption", "Label tanda tangan klien", { required: kind === "bap" })}
@@ -275,12 +287,12 @@ function DocumentForm({ id, from, editor, endpoint, onTerm, reload }: {
       {error && <p className={s.error} role="alert">{t(error)}</p>}
       {message && <p className={s.success} role="status">{t(message)}</p>}
       <div className={s.actions}>
-        <button type="submit" className={s.primary} disabled={busy || incorrectTotal}>
+        {!locked && <button type="submit" className={s.primary} disabled={busy || incorrectTotal}>
           <Save size={16} aria-hidden="true" />{t("Simpan draf")}
-        </button>
-        <button type="button" className={s.button} disabled={busy || dirty || !saved || saved.stale} onClick={download}>
+        </button>}
+        {!locked && <button type="button" className={s.button} disabled={busy || dirty || !saved || saved.stale} onClick={download}>
           <Download size={16} aria-hidden="true" />{t("Unduh PDF draf")}
-        </button>
+        </button>}
         {saved && !saved.stale && !dirty && !busy && <Link
           href={workUrl(id, documentsDestination, from)} className={s.button}>
           {t("Lihat dokumen per termin")}<ArrowRight size={16} aria-hidden="true" />
@@ -288,8 +300,8 @@ function DocumentForm({ id, from, editor, endpoint, onTerm, reload }: {
         {dirty && <button type="button" className={s.button} disabled={busy} onClick={() => setFields(initial)}>{t("Batalkan perubahan")}</button>}
         {error && !dirty && <button type="button" className={s.button} disabled={busy} onClick={reload}>{t("Muat ulang")}</button>}
       </div>
-      <p className={s.muted}>{dirty ? t("Simpan perubahan sebelum mengunduh atau memilih termin lain.")
-        : saved ? t("Draf versi {0} · {1}", [saved.revision, consultantDate(saved.updatedAt, locale)]) : t("Belum disimpan")}</p>
+      {!locked && <p className={s.muted}>{dirty ? t("Simpan perubahan sebelum mengunduh atau memilih termin lain.")
+        : saved ? t("Draf versi {0} · {1}", [saved.revision, consultantDate(saved.updatedAt, locale)]) : t("Belum disimpan")}</p>}
     </div>
-  </form>;
+  </form></>;
 }

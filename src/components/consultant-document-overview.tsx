@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, ClipboardCheck, FileSignature, ReceiptText } from "lucide-react";
-import { consultantMoney, type ConsultantDocumentProgress, type ConsultantDocumentStatus } from "@/lib/consultant-client";
+import { consultantDocumentIssueLabel, consultantMoney, type ConsultantDocumentProgress, type ConsultantDocumentStatus } from "@/lib/consultant-client";
 import { consultantDocumentPath, type ConsultantDocumentKind, type WorkDestination } from "@/lib/consultant-workflow";
 import { ConsultantPending, useConsultantData } from "./consultant-data";
 import { useConsultantLocale } from "./consultant-language";
@@ -34,8 +34,9 @@ function DocumentRow({ id, from, kind, term, saved, primary }: {
 }) {
   const { t } = useConsultantLocale();
   const { label, description, icon: Icon } = documentInfo[kind];
-  const status = saved?.stale ? "Perlu ditinjau" : saved ? "Draf tersimpan" : "Belum dibuat";
-  const action = saved?.stale ? "Tinjau draf {0}" : saved ? "Buka draf {0}" : "Buat draf {0}";
+  const status = saved?.stale ? "Perlu ditinjau" : saved?.issue ? consultantDocumentIssueLabel(saved.issue, kind !== "invoice")
+    : saved ? "Draf tersimpan" : "Belum dibuat";
+  const action = saved?.stale ? "Tinjau draf {0}" : saved?.issue ? "Buka {0}" : saved ? "Buka draf {0}" : "Buat draf {0}";
   return <div className={layout.documentRow}>
     <Icon size={20} aria-hidden="true" className={layout.documentIcon} />
     <div className={layout.documentName}>

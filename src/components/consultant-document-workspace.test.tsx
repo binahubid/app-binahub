@@ -1,19 +1,21 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { consultantRequest, downloadConsultantFile } from "@/lib/consultant-client";
+import { consultantRequest, downloadConsultantFile, submitConsultantPdf } from "@/lib/consultant-client";
 import { ConsultantDocumentWorkspace } from "./consultant-document-workspace";
 import { ConsultantDocumentOverview } from "./consultant-document-overview";
 import { ConsultantDiscountQueue } from "./consultant-discount-queue";
+import { ConsultantSkpQueue } from "./consultant-skp-queue";
 import { ConsultantLocaleProvider } from "./consultant-language";
 
 const mocks = vi.hoisted(() => ({
-  load: vi.fn(), request: vi.fn(), download: vi.fn(), reload: vi.fn(),
+  load: vi.fn(), request: vi.fn(), download: vi.fn(), reload: vi.fn(), submitPdf: vi.fn(),
 }));
 vi.mock("@/lib/api-fetch", () => ({ apiFetch: vi.fn() }));
 vi.mock("@/lib/consultant-client", async original => ({
   ...(await original<typeof import("@/lib/consultant-client")>()),
   consultantRequest: mocks.request,
   downloadConsultantFile: mocks.download,
+  submitConsultantPdf: mocks.submitPdf,
 }));
 vi.mock("./consultant-data", async original => ({
   ...(await original<typeof import("./consultant-data")>()),
@@ -38,6 +40,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.request.mockResolvedValue(saved);
   mocks.download.mockResolvedValue(undefined);
+  mocks.submitPdf.mockResolvedValue(undefined);
 });
 
 describe("consultant commercial documents", () => {
@@ -131,5 +134,45 @@ describe("consultant commercial documents", () => {
     component.rerender(<ConsultantDiscountQueue />);
     expect(screen.getByText("Belum ada pengajuan dengan status ini.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Setujui revisi" })).not.toBeInTheDocument();
+  });
+
+  it("requires a consultant to confirm the returned SKP before uploading its PDF", async () => {
+    const documentId = "c2a49fb8-5f55-45a8-b8c7-826f99f9aed3";
+    mocks.load.mockReturnValue({ reload: mocks.reload, data: {
+      kind: "skp", proposalId, proposalRevision: 3, workspaceVersion: 6, skpRevision: null,
+      company: fields.clientCompany, total, selectedTerm: 0, availableTerms: [], hasSkp: true, fields,
+      saved: { ...saved, id: documentId },
+      delivery: { available: true, blockedBy: null, issue: {
+        sendStatus: "accepted", requestedAt: saved.updatedAt, signedAt: saved.updatedAt,
+        sentAt: saved.updatedAt, recipient: "client@example.invalid", returnedAt: null,
+      } },
+    } });
+    render(<ConsultantLocaleProvider initialLocale="id"><ConsultantDocumentWorkspace kind="skp" id={id} /></ConsultantLocaleProvider>);
+    expect(screen.queryByRole("button", { name: "Simpan draf" })).not.toBeInTheDocument();
+    const file = new File(["%PDF-synthetic"], "skp-klien.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByLabelText("PDF yang ditandatangani klien"), { target: { files: [file] } });
+    const upload = screen.getByRole("button", { name: "Simpan PDF bertanda tangan" });
+    expect(upload).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /memeriksa nomor SKP/ }));
+    fireEvent.click(upload);
+    expect(submitConsultantPdf).toHaveBeenCalledWith(expect.stringContaining(`documentId=${documentId}`), file);
+    await screen.findByText("PDF yang dikembalikan klien tersimpan.");
+  });
+
+  it("requires confirmation from an authorized admin before signing a specific SKP revision", async () => {
+    const row = { lead_id: id, document_id: proposalId, revision: 4, client: "PT Contoh Karya",
+      number: "BH/SKP/CONTOH", total, signature_requested_at: saved.updatedAt, signed_at: null, returned_at: null };
+    mocks.load.mockReturnValue({ reload: mocks.reload, data: { total: 1, records: [row], signer: "Bilal Dwi Nugraha", canSign: false } });
+    const component = render(<ConsultantSkpQueue />);
+    expect(screen.queryByRole("button", { name: "Tanda tangani" })).not.toBeInTheDocument();
+    mocks.load.mockReturnValue({ reload: mocks.reload, data: { total: 1, records: [row], signer: "Bilal Dwi Nugraha", canSign: true } });
+    component.rerender(<ConsultantSkpQueue />);
+    fireEvent.click(screen.getByRole("button", { name: "Tanda tangani" }));
+    expect(consultantRequest).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Setujui dan tanda tangani" }));
+    expect(consultantRequest).toHaveBeenCalledWith("/api/admin/consultants/skp", {
+      kind: "skp", termIndex: 0, leadId: id, documentId: proposalId, revision: 4, confirmed: true,
+    });
+    await screen.findByText("SKP sudah ditandatangani. Konsultan dapat mengirimkannya ke klien.");
   });
 });

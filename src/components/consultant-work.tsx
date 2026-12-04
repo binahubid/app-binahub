@@ -67,6 +67,7 @@ const events: Record<string, string> = {
   consultant_discount_requested: "Diskon diajukan ke CEO",
   consultant_discount_decided: "Keputusan diskon tercatat",
   consultant_document_saved: "Draf dokumen tersimpan",
+  consultant_document_workflow: "Dokumen pelaksanaan diperbarui",
   consultant_message_queued: "Email dijadwalkan",
   consultant_message_accepted: "Email diterima penyedia",
 };

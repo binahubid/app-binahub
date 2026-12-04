@@ -150,6 +150,38 @@
   border: 0;
 }
 
+.fieldset[hidden] {
+  display: none;
+}
+
+.emailPreview, .uploadForm {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid #dbe5f2;
+  border-radius: 8px;
+  background: #f7f9fc;
+}
+
+.emailPreview dl {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.emailPreview dl div {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.emailPreview dt { color: #53647c; }
+.emailText { white-space: pre-wrap; overflow-wrap: anywhere; }
+.uploadCheck { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.875rem; }
+.uploadCheck input { margin-top: 0.25rem; }
+.uploadForm button { justify-self: start; }
+
 .context {
   display: flex;
   flex-wrap: wrap;

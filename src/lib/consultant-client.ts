@@ -7,7 +7,22 @@ export type ConsultantSession = {
 };
 export type ConsultantMember = { id: string; name: string; active: boolean };
 export type ConsultantPaymentTerm = { name: string; amountIdr: number; dueOn: string; basis: "advance" | "after_delivery" };
-export type ConsultantDocumentStatus = { revision: number; updatedAt: string; stale: boolean };
+export type ConsultantDocumentIssue = {
+  requestedAt: string | null; signedAt: string | null; returnedAt: string | null;
+  recipient: string | null; sentAt: string | null;
+  sendStatus: "sending" | "accepted" | "failed" | "uncertain" | null;
+};
+export type ConsultantDocumentStatus = {
+  id?: string; revision: number; updatedAt: string; stale: boolean; issue?: ConsultantDocumentIssue | null;
+};
+export function consultantDocumentIssueLabel(issue: ConsultantDocumentIssue, needsReturn: boolean) {
+  if (issue.returnedAt) return "PDF bertanda tangan tersimpan";
+  if (issue.sendStatus === "accepted") return needsReturn ? "Menunggu PDF dari klien" : "Diterima penyedia email";
+  if (issue.sendStatus === "sending") return "Sedang dikirim";
+  if (issue.sendStatus === "failed") return "Pengiriman gagal";
+  if (issue.sendStatus === "uncertain") return "Periksa status pengiriman";
+  return issue.signedAt ? "Siap dikirim" : "Menunggu tanda tangan admin";
+}
 export type ConsultantDocumentProgress = {
   total: number;
   skp: ConsultantDocumentStatus | null;
@@ -282,6 +297,15 @@ export async function downloadConsultantFile(path: string, filename: string) {
   a.download = fromServer || filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+export async function submitConsultantPdf(path: string, file: File) {
+  const response = await apiFetch(path, {
+    method: "PUT", headers: { "Content-Type": "application/pdf" }, body: file,
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(result?.error || "PDF belum dapat disimpan.");
+  return result as ConsultantDocumentIssue;
 }
 export const referralChannelLabels: Record<string, string> = {
   recommendation: "Rekomendasi Program", team_diagnosis: "Diagnosis organisasi",

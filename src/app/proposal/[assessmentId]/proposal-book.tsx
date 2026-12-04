@@ -131,7 +131,9 @@ function ProposalBrand({ className = "" }: { className?: string }) {
 }
 
 function PageHeading({ title }: { title: string }) {
-  return <h2 className="text-balance text-[clamp(1.7rem,3.6vw,2.5rem)] font-bold leading-[1.08] tracking-[-0.04em] text-[#153c39]">{title}</h2>;
+  return <div className="@container min-w-0">
+    <h2 className="text-balance text-[clamp(1.25rem,10cqi,2.5rem)] font-bold leading-[1.08] tracking-[-0.04em] text-[#153c39] [overflow-wrap:anywhere]">{title}</h2>
+  </div>;
 }
 
 function BulletList({ items }: { items: string[] }) {

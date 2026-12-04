@@ -120,8 +120,8 @@ const copy = {
 } as const;
 
 function Folio({ label, number, total }: { label: string; number: number; total: number }) {
-  return <div className="mt-auto flex items-center justify-between border-t border-[#DDDAD2] pt-5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#78818A]">
-    <span>BinaHub · {label}</span><span>{String(number).padStart(2, "0")} / {String(total).padStart(2, "0")}</span>
+  return <div className="mt-auto flex items-center justify-between border-t border-[#accdc0] pt-4 text-xs font-medium text-[#3b625c]">
+    <span>BinaHub · {label}</span><span>{number} / {total}</span>
   </div>;
 }
 
@@ -130,14 +130,14 @@ function ProposalBrand({ className = "" }: { className?: string }) {
     className={"h-auto w-[138px] sm:w-[158px] " + className} />;
 }
 
-function PageHeading({ number, title }: { number: string; title: string }) {
-  return <div className="mb-8"><span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#A37637]">{number}</span><h2 className="mt-3 max-w-[30rem] font-serif text-[clamp(1.8rem,4vw,2.65rem)] leading-[1.17] text-[#172941]">{title}</h2><div className="mt-6 h-px w-12 bg-[#B78B4D]" /></div>;
+function PageHeading({ title }: { title: string }) {
+  return <h2 className="text-balance text-[clamp(1.7rem,3.6vw,2.5rem)] font-bold leading-[1.08] tracking-[-0.04em] text-[#153c39]">{title}</h2>;
 }
 
 function BulletList({ items }: { items: string[] }) {
-  return <ul className="list-outside list-disc space-y-4 pl-5">
+  return <ul className="list-outside list-disc space-y-2 pl-5">
     {items.filter(Boolean).map((item, index) => (
-      <li key={index} className="border-b border-[#EAE7DF] pb-4 text-[14px] leading-6 text-[#334357] marker:text-[#A37637]">
+      <li key={index} className="text-sm leading-6 text-[#334357] marker:text-[#32655a]">
         {item}
       </li>
     ))}
@@ -158,7 +158,6 @@ export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downlo
   const solutions = proposal.selectedSolutions || [];
 
   const lastPage = pages.length - 1;
-  const pageNumber = (index: number) => `${String(index).padStart(2, "0")} / ${String(lastPage).padStart(2, "0")}`;
 
   const changePage = useCallback((next: number) => {
     if (next < 0 || next > lastPage || next === page) return;
@@ -186,10 +185,20 @@ export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downlo
       </div>
       <div className={styles.coverIdentity}><p className="text-xs font-semibold text-[#315a62]">{t.preparedFor}</p><p className="mt-2 break-words text-base font-bold">{view.company}</p></div>
     </div>,
-    <div key="context" className="flex min-h-full flex-col"><PageHeading number={pageNumber(1)} title={t.summary} /><p className="max-w-[37rem] font-serif text-[clamp(1.1rem,2vw,1.45rem)] leading-[1.6] text-[#27384A]">{proposal.opening || t.about}</p>{view.challenge && <div className="mt-10 rounded-[6px] border border-[#CBE3DA] bg-[#EAF5EF] px-5 py-5"><p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#8E6B3C]">{t.context}</p><p className="mt-3 text-sm leading-7 text-[#4A5869]">{view.challenge}</p></div>}<Folio label={pages[1]} number={2} total={pages.length} /></div>,
+    <div key="context" className="flex min-h-full flex-col">
+      <div className="mb-8 grid gap-6 border-t border-[#accdc0] pt-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <PageHeading title={t.summary} />
+        <div>
+          <p className="text-base font-semibold leading-relaxed text-[#153c39]">{proposal.opening || t.about}</p>
+          {view.challenge && <section className="mt-6 bg-[#ddeee3] p-5"><h3 className="text-sm font-bold text-[#305f56]">{t.context}</h3><p className="mt-2 text-sm leading-6 text-[#334357]">{view.challenge}</p></section>}
+        </div>
+      </div>
+      <Folio label={pages[1]} number={2} total={pages.length} />
+    </div>,
     <div key="solutions" className="flex min-h-full flex-col">
-      <PageHeading number={pageNumber(2)} title={t.solutions} />
-      {solutions.length > 0 ? <div className="space-y-6">
+      <div className="mb-6 grid gap-6 border-t border-[#accdc0] pt-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <PageHeading title={t.solutions} />
+      {solutions.length > 0 ? <div className="space-y-3">
         {solutions.map((solution, index) => (
           <section key={`${solution.code}-${index}`} className="border-t border-[#8CADA1] bg-[#F9FCF8] p-4 sm:p-5">
             <div className="flex items-baseline gap-4">
@@ -204,14 +213,36 @@ export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downlo
           </section>
         ))}
       </div> : <p className="text-sm leading-7 text-[#556477]">{proposal.proposedProgram}</p>}
-      {proposal.learningObjectives?.length ? <div className="mt-9">
-        <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{t.objectives}</p>
+      </div>
+      {proposal.learningObjectives?.length ? <div className="mb-8 border-t border-[#accdc0] pt-4">
+        <h3 className="mb-3 text-sm font-bold text-[#305f56]">{t.objectives}</h3>
         <BulletList items={proposal.learningObjectives} />
       </div> : null}
       <Folio label={pages[2]} number={3} total={pages.length} />
     </div>,
-    <div key="delivery" className="flex min-h-full flex-col"><PageHeading number={pageNumber(3)} title={t.delivery} /><p className="text-sm leading-7 text-[#556477]">{t.deliveryBody}</p><h3 className="mb-5 mt-10 text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{t.scope}</h3><BulletList items={proposal.scope || []} />{proposal.deliverables?.length ? <div className="mt-8"><h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#A37637]">{t.outputs}</h3><BulletList items={proposal.deliverables} /></div> : null}{proposal.timeline && <p className="mt-8 border-t border-[#DCD9D1] pt-5 text-sm text-[#556477]"><strong className="mr-3 text-[#172941]">{t.schedule}</strong>{proposal.timeline}</p>}<Folio label={pages[3]} number={4} total={pages.length} /></div>,
-    <div key="next" className="flex min-h-full flex-col"><PageHeading number={pageNumber(lastPage)} title={t.next} /><p className="max-w-[35rem] font-serif text-[clamp(1.15rem,2.5vw,1.65rem)] leading-[1.55] text-[#27384A]">{proposal.nextStep || t.nextBody}</p>{discussion && <a href={discussion} className="mt-5 inline-flex min-h-11 items-center gap-2 font-semibold text-[#173560]" referrerPolicy="no-referrer">{t.discussWithBinaHub}<ArrowRight size={16} aria-hidden="true" /></a>}<div className="mt-12 border-t border-[#DCD9D1] pt-7"><p className="text-sm leading-7 text-[#556477]">{t.about}</p><ProposalBrand className="mt-8" /><p className="mt-1 text-xs text-[#78818A]">PT Binahub Solusi Transformasi</p></div><Folio label={pages[lastPage]} number={pages.length} total={pages.length} /></div>,
+    <div key="delivery" className="flex min-h-full flex-col">
+      <div className="mb-6 grid gap-6 border-t border-[#accdc0] pt-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <PageHeading title={t.delivery} />
+        <p className="text-base font-semibold leading-relaxed text-[#153c39]">{t.deliveryBody}</p>
+      </div>
+      <div className="mb-6 grid gap-4 sm:grid-cols-2">
+        <section className="border-t border-[#8cada1] bg-[#f9fcf8] p-4"><h3 className="mb-3 text-sm font-bold text-[#153c39]">{t.scope}</h3><BulletList items={proposal.scope || []} /></section>
+        {proposal.deliverables?.length ? <section className="border-t border-[#8cada1] bg-[#f9fcf8] p-4"><h3 className="mb-3 text-sm font-bold text-[#153c39]">{t.outputs}</h3><BulletList items={proposal.deliverables} /></section> : null}
+      </div>
+      {proposal.timeline && <p className="mb-6 border-t border-[#accdc0] pt-4 text-sm text-[#334357]"><strong className="mr-3 text-[#153c39]">{t.schedule}</strong>{proposal.timeline}</p>}
+      <Folio label={pages[3]} number={4} total={pages.length} />
+    </div>,
+    <div key="next" className="flex min-h-full flex-col">
+      <div className="mb-7 grid gap-6 border-t border-[#accdc0] pt-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <PageHeading title={t.next} />
+        <div className="bg-[#153f3a] p-5 text-white">
+          <p className="text-base font-medium leading-relaxed">{proposal.nextStep || t.nextBody}</p>
+          {discussion && <a href={discussion} className="mt-3 inline-flex min-h-11 items-center gap-2 font-semibold text-[#daf1e5] underline underline-offset-4" referrerPolicy="no-referrer">{t.discussWithBinaHub}<ArrowRight size={16} aria-hidden="true" /></a>}
+        </div>
+      </div>
+      <div className="mb-8 border-t border-[#accdc0] pt-6"><p className="text-sm leading-6 text-[#334357]">{t.about}</p><ProposalBrand className="mt-6" /><p className="mt-1 text-xs text-[#3b625c]">PT Binahub Solusi Transformasi</p></div>
+      <Folio label={pages[lastPage]} number={pages.length} total={pages.length} />
+    </div>,
   ];
 
   return <main className={`${styles.stage} min-h-screen px-4 pb-7 pt-5 text-[#172941] sm:px-8 sm:pt-7`}>

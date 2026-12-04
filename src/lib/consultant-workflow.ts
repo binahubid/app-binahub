@@ -7,7 +7,7 @@ export const workSections = {
   meeting: "Kebutuhan & meeting",
   proposal: "Proposal",
   followup: "Tindak lanjut",
-  preparation: "Persiapan deal",
+  preparation: "Kesepakatan",
   documents: "Dokumen",
   handoff: "Serah terima",
 } as const;
@@ -263,7 +263,7 @@ export function workAction(
   if (record.stage === "won") return {
     status: "Program disepakati",
     description: sent ? "Lengkapi kesepakatan pelaksanaan dan finalkan tanggal bersama klien." : "Serah terima memerlukan proposal terbaru yang sudah dikirim. Periksa riwayat jika ada langkah yang belum tercatat.",
-    label: sent ? "Buka persiapan deal" : "Periksa proposal",
+    label: sent ? "Buka Kesepakatan" : "Periksa proposal",
     destination: sent ? { section: "preparation", target: "preparation" } : { section: "proposal", target: "review" },
   };
   const nextMeeting = data.bookings.find((booking) => {
@@ -352,7 +352,7 @@ export function workAction(
   };
   if (latest?.status === "sent") return {
     status: "Proposal sudah dikirim",
-    description: "Catat balasan klien atau jadwalkan tindak lanjut. Jika klien setuju, konfirmasi detail dan tanggal di Persiapan deal.",
+    description: "Catat balasan klien atau jadwalkan tindak lanjut. Setelah klien setuju, konfirmasi rincian dan tanggal di tab Kesepakatan.",
     label: "Tindak lanjuti klien",
     destination: { section: "followup", target: "email" },
   };

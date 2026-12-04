@@ -17,8 +17,8 @@ const blocked = {
     label: "Buka proposal", destination: { section: "proposal" },
   },
   agreement: {
-    text: "Setelah klien setuju, simpan jadwal dan rincian yang disepakati di Persiapan Deal.",
-    label: "Buka persiapan deal", destination: { section: "preparation", target: "preparation" },
+    text: "Setelah klien setuju, simpan jadwal dan rincian di tab Kesepakatan.",
+    label: "Buka Kesepakatan", destination: { section: "preparation", target: "preparation" },
   },
 } as const;
 

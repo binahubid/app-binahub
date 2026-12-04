@@ -7,7 +7,7 @@ import { Fragment, useCallback, useContext, useEffect, useRef, useState, type Fo
 import { ArrowLeft, ArrowRight, CalendarPlus, CircleAlert, CircleHelp, Download } from "lucide-react";
 import { WorkGuideHint } from "./work-guide";
 import guide from "./work-guide.module.css";
-import { DeliveryOutcomesFields, DeliveryPreparationForm } from "./consultant-delivery-preparation";
+import { DeliveryOutcomesFields, DeliveryPreparationForm, type AgreementTab } from "./consultant-delivery-preparation";
 import { ConfirmDialog } from "@/components/ui";
 import type { MeetingChecklist } from "@/app/admin/_lib/spin-meeting";
 import {
@@ -87,6 +87,7 @@ export function ConsultantWork({ id }: { id: string }) {
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [error, setError] = useState("");
+  const [agreementTab, setAgreementTab] = useState<AgreementTab>();
   const [chosenEmail, setChosenEmail] = useState<{ proposalId?: string; kind: string; attachmentId?: string }>();
   const [confirm, setConfirm] = useState<{
     title: string;
@@ -1094,7 +1095,7 @@ export function ConsultantWork({ id }: { id: string }) {
       {section === "preparation" && (
         <section className={s.panel} id="work-preparation" tabIndex={-1}>
           <div className={s.heading}>
-            <h2>{t("Persiapan deal")}</h2>
+            <h2>{t("Kesepakatan")}</h2>
             {documentState === "ready" && <button className={s.button} type="button" disabled={busy || dirty}
               onClick={() => move(documentsDestination)}>
               {t("Buka dokumen")}<ArrowRight size={16} aria-hidden="true" />
@@ -1108,14 +1109,16 @@ export function ConsultantWork({ id }: { id: string }) {
               editable={canPrepare}
               busy={busy}
               dirty={dirty}
+              activeTab={agreementTab ?? (preparation?.confirmed ? "confirmation" : "stages")}
+              onTab={setAgreementTab}
               onDirty={setDirty}
               bookingUrl={canSend ? data.bookingUrl : undefined}
               onSave={value => void run(async () => {
                 await save("delivery_preparation", { preparation: value });
                 setDirty(false);
-              }, "Persiapan deal tersimpan.")}
+              }, "Kesepakatan tersimpan.")}
             />
-          ) : <p className={s.muted}>{t("Belum ada persiapan deal yang tercatat.")}</p>}
+          ) : <p className={s.muted}>{t("Belum ada kesepakatan yang tercatat.")}</p>}
         </section>
       )}
       {section === "documents" && (
@@ -1140,7 +1143,7 @@ export function ConsultantWork({ id }: { id: string }) {
           )}
           {!handoff && !eligibleHandoff && canPrepare && (
             <button type="button" className={s.button} onClick={() => move({ section: "preparation", target: "preparation" })}>
-              {t("Buka persiapan deal")}
+              {t("Buka Kesepakatan")}
             </button>
           )}
           {brief && <div className={s.flowNotice + " my-3 space-y-1 text-sm"}>

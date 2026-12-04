@@ -99,7 +99,7 @@ describe("consultant commercial documents", () => {
       id={id} from="/konsultan/clients" state="agreement" canHandoff={false} onMove={onMove} />
     </ConsultantLocaleProvider>);
     expect(mocks.load).toHaveBeenCalledWith(null);
-    fireEvent.click(screen.getByRole("button", { name: "Buka persiapan deal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Buka Kesepakatan" }));
     expect(onMove).toHaveBeenCalledWith({ section: "preparation", target: "preparation" });
   });
 

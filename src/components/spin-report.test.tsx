@@ -36,11 +36,12 @@ describe('consulting report dashboard',()=>{
   expect(screen.queryByText('Disesuaikan setelah konsultasi')).not.toBeInTheDocument();
   expect(screen.queryByText(/25\.000\.000/)).not.toBeInTheDocument();
  });
- it('reads an unchanged legacy report honestly without inventing competencies or catalog options',()=>{
-  render(<SpinReport report={{...spinSyntheticReport,solutions:[],investments:[]}}/>);
-  expect(screen.getByRole('heading',{name:'Opsi pengembangan'})).toBeInTheDocument();
-  expect(screen.getByRole('heading',{name:'Diagnosis Tim/Organisasi'})).toBeInTheDocument();
-  expect(screen.queryByText('Meeting Leadership')).not.toBeInTheDocument();
-  expect(screen.getByRole('link',{name:'Hubungi tim BinaHub'})).toHaveAttribute('href','mailto:admin@binahub.id');
+ it('offers direct booking instead of a proposal when opening an empty report through an old link',()=>{
+  const bookingUrl='https://cal.com/binahub/konsultasi-hasil';
+  render(<SpinReport report={{...spinSyntheticReport,solutions:[],investments:[],bookingUrl}} indicative indicativeHref="/contoh"/>);
+  expect(screen.getByRole('heading',{name:'Ringkasan Kebutuhan'})).toBeInTheDocument();
+  expect(screen.getByRole('link',{name:'Janji Temu'})).toHaveAttribute('href',bookingUrl);
+  expect(screen.queryByText('Diagnosis Tim/Organisasi')).not.toBeInTheDocument();
+  expect(screen.queryByText('Preliminary Proposal')).not.toBeInTheDocument();
  });
 });

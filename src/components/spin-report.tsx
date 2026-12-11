@@ -1,8 +1,16 @@
 import Image from 'next/image';
-import { ArrowDown, ArrowRight, Check, CircleHelp } from 'lucide-react';
+import { ArrowRight, CircleHelp } from 'lucide-react';
 import { type SpinReport as Report } from '@/lib/spin-client';
 import styles from './spin-report.module.css';
 import { spinSummaryPoints } from '@/lib/spin-summary-points';
+
+function ProgramList({ title, items }: { title: string; items?: string[] }) {
+ if (!items?.length) return null;
+ return <div className={styles.programGroup}>
+  <h4>{title}</h4>
+  <ul>{items.map(text=><li key={text}>{text}</li>)}</ul>
+ </div>;
+}
 
 const money=(amount:number)=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(amount);
 export function SpinReport({report:r, indicative=false, indicativeHref}:{report:Report;indicative?:boolean;indicativeHref?:string}){
@@ -19,7 +27,7 @@ export function SpinReport({report:r, indicative=false, indicativeHref}:{report:
  };
  return <article className={styles.report} aria-label="Laporan rekomendasi pengembangan organisasi">
   <header className={styles.masthead}>
-   <div><Image src="/brand/binahub-wordmark-tagline.png" width={145} height={44} alt="BinaHub" /><h1>{!hasPrograms?'Ringkasan Kebutuhan':indicative?'Preliminary Proposal':'Rekomendasi Program'}</h1><p className={styles.company}>{r.company}</p></div>
+   <div><Image src="/brand/binahub-wordmark-tagline.png" width={1213} height={347} sizes="145px" alt="BinaHub" /><h1>{!hasPrograms?'Ringkasan Kebutuhan':indicative?'Preliminary Proposal':'Rekomendasi Program'}</h1><p className={styles.company}>{r.company}</p></div>
    <dl className={styles.reference}><div><dt>Disusun pada</dt><dd>{new Date(r.issuedAt).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Jakarta'})}</dd></div></dl>
   </header>
   <section className={styles.overview} aria-labelledby="spin-direction-title">
@@ -45,30 +53,50 @@ export function SpinReport({report:r, indicative=false, indicativeHref}:{report:
    </div>}
   </section>
   {hasPrograms&&<section className={styles.section} aria-labelledby="spin-programs-title">
-   <div className={styles.sectionHeading}><div><h2 id="spin-programs-title">{review?'Opsi program untuk konsultasi':'Program yang relevan'}</h2><p>{review?'Bahas sasaran dan ruang lingkup sebelum menetapkan program.':'Alasan kecocokan, kompetensi yang dikembangkan, dan hasil program.'}</p></div><span className={styles.count}>{programs.length} program</span></div>
+   <h2 id="spin-programs-title">Opsi Pengembangan</h2>
    <div>{programs.map(program=>{
+    const forReview=reviewCodes.has(program.code);
     const discussion=r.bookingUrl||`mailto:admin@binahub.id?subject=${encodeURIComponent('Diskusi program '+program.name)}`;
     const investment=indicative?r.investments.find(item=>item.name===program.name):undefined;
     const objectives=program.objectives??[...new Set(program.evidence.map(item=>item.objective))];
+    const facts=[['Durasi',program.duration],['Kapasitas',program.capacity],['Format',program.format]].filter(([,value])=>value);
     return <section key={program.code} className={styles.program} aria-label={program.name}>
-     <header className={styles.programHeading}><span className={styles.programCode}>{[program.serviceBrand,program.code].filter(Boolean).join(' / ')}{!review&&reviewCodes.has(program.code)?' | Opsi untuk dibahas':''}</span><div><h3>{program.name}</h3>
-      {program.descriptor&&<p className={styles.intro}>{program.descriptor}</p>}
-      <p className={styles.note}>{[program.audience,program.format,program.duration,program.capacity].filter(Boolean).join(' | ')}</p></div></header>
-     <div className={styles.programGrid}><div>
-      {!!program.evidence.length&&<><h4>Kenapa program ini relevan?</h4>
-       <dl className={styles.evidence}>{program.evidence.map((e,index)=><div key={index}><dt>{e.need}</dt><dd><ArrowDown size={14} aria-hidden="true"/><span>{e.objective}</span></dd></div>)}</dl></>}
-      {program.consultationFocus&&<><h4>Dasar opsi pengembangan</h4><p>{program.consultationFocus}</p></>}
-      {!!program.competencies?.length&&<div className={styles.competencies}><h4>Kompetensi yang dikembangkan</h4><ul>{program.competencies.map(name=><li key={name}>{name}</li>)}</ul><p>Fokus pengembangan program, bukan skor atau hasil pengukuran kompetensi Anda.</p></div>}
-     </div><aside className={styles.scope}>
-      {objectives.length>0&&<><h4>Sasaran/Tujuan yang Diharapkan</h4><ul className={styles.outputs}>{objectives.map(text=><li key={text}><Check size={15} aria-hidden="true"/><span>{text}</span></li>)}</ul></>}
-      {investment&&<><h4>Rincian harga</h4><dl>
-       {investment.baseAmountIdr!=null&&<div><dt>Tarif dasar</dt><dd>{money(investment.baseAmountIdr)} per hari{investment.dayRateCapacity ? `, hingga ${investment.dayRateCapacity} peserta` : ''}</dd></div>}
-       {investment.extraParticipantDayIdr&&<div><dt>Tambahan</dt><dd>{money(investment.extraParticipantDayIdr)} per peserta per hari</dd></div>}
-       <div><dt>Durasi</dt><dd>{investment.duration}</dd></div><div><dt>Kapasitas</dt><dd>{investment.capacity}</dd></div>
-      </dl>{!!investment.included.length&&<p className={styles.included}>Termasuk {investment.included.join(' dan ')}.</p>}<p className={styles.note}>{investment.note}</p></>}
-      {reviewCodes.has(program.code)&&<a className={styles.secondaryAction} href={discussion} {...(r.bookingUrl?{target:"_blank",rel:"noopener noreferrer"}:{})}>Diskusikan program ini<ArrowRight size={15} aria-hidden="true"/></a>}
-     </aside></div>
-     {program.components.length>0&&<details className={styles.details}><summary>Lihat materi dan komponen program</summary><ul>{program.components.map(text=><li key={text}>{text}</li>)}</ul></details>}
+     <div className={styles.programKicker}><span>{[program.serviceBrand,program.code,program.specialProgram?'Special Program':null].filter(Boolean).join(' / ')}</span>
+      {forReview&&<span>Untuk konsultasi</span>}
+     </div>
+     <header className={styles.programHeading}>
+      <div><h3>{program.name}</h3>
+       {program.descriptor&&<p className={styles.programDescriptor}>{program.descriptor}</p>}
+       {program.audience&&<p className={styles.programAudience}>Sasaran peserta · {program.audience}</p>}
+      </div>
+      {!!facts.length&&<dl className={styles.programFacts}>{facts.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+     </header>
+     <div className={styles.programGrid}>
+      <div>
+       <ProgramList title="Sasaran pembelajaran" items={objectives}/>
+       <ProgramList title="Hasil yang dibawa peserta" items={program.outputs}/>
+      </div>
+      <div>
+       <ProgramList title="Materi dan aktivitas" items={program.components}/>
+       <ProgramList title="Kompetensi inti" items={program.coreCompetencies??program.competencies}/>
+       <ProgramList title="Kompetensi pendukung" items={program.supportingCompetencies}/>
+       {program.deliveryNote&&<ProgramList title="Catatan pelaksanaan" items={[program.deliveryNote]}/>}
+      </div>
+     </div>
+     {(program.consultationFocus||program.evidence.length>0)&&<div className={styles.programContext}>
+      <h4>Kaitan dengan kebutuhan Anda</h4>
+      {program.consultationFocus&&<p>{program.consultationFocus}</p>}
+      {!!program.evidence.length&&<dl className={styles.evidence}>{program.evidence.map((item,index)=><div key={index}>
+       <dt>{item.need}</dt><dd>{item.objective}</dd>
+      </div>)}</dl>}
+     </div>}
+     {investment&&<div className={styles.programInvestment}><h4>Rincian harga</h4><dl>
+      {investment.baseAmountIdr!=null&&<div><dt>Tarif dasar</dt><dd>{money(investment.baseAmountIdr)} per hari{investment.dayRateCapacity ? `, hingga ${investment.dayRateCapacity} peserta` : ''}</dd></div>}
+      {investment.extraParticipantDayIdr&&<div><dt>Tambahan</dt><dd>{money(investment.extraParticipantDayIdr)} per peserta per hari</dd></div>}
+      {!program.duration&&<div><dt>Durasi</dt><dd>{investment.duration}</dd></div>}
+      {!program.capacity&&<div><dt>Kapasitas</dt><dd>{investment.capacity}</dd></div>}
+     </dl>{!!investment.included.length&&<p className={styles.included}>Termasuk {investment.included.join(' dan ')}.</p>}<p className={styles.note}>{investment.note}</p></div>}
+     {forReview&&<a className={styles.secondaryAction} href={discussion} {...externalBooking}>Diskusikan program ini<ArrowRight size={15} aria-hidden="true"/></a>}
     </section>;
    })}</div>
   </section>}

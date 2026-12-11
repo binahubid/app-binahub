@@ -22,11 +22,20 @@ describe('consulting report dashboard',()=>{
   expect(screen.getByRole('table')).toBeInTheDocument();
   expect(screen.getByText('Meeting Leadership')).toBeInTheDocument();
   expect(screen.queryByText(/Rp\s*25\.000\.000/)).not.toBeInTheDocument();
-  expect(screen.getByText(/bukan skor atau hasil pengukuran/)).toBeInTheDocument();
-  expect(screen.getByText('Lihat materi dan komponen program').tagName).toBe('SUMMARY');
+  expect(screen.getByRole('heading',{name:'Opsi Pengembangan'})).toBeInTheDocument();
+  expect(screen.getByRole('heading',{name:'Kompetensi inti'})).toBeInTheDocument();
+  expect(screen.getByRole('heading',{name:'Kompetensi pendukung'})).toBeInTheDocument();
+  expect(screen.getByRole('heading',{name:'Hasil yang dibawa peserta'})).toBeInTheDocument();
+  expect(screen.getByText('Desain agenda dan fasilitasi diskusi.')).toBeVisible();
   rerender(<SpinReport report={spinSyntheticReport} indicative/>);
   expect(screen.getByText(/Rp\s*25\.000\.000/)).toBeInTheDocument();
   expect(screen.queryByText(/total sebelum pajak/i)).not.toBeInTheDocument();
+ });
+ it('shows a delivery note from the report snapshot only on its selected program',()=>{
+  const note='Catatan resmi pada halaman program.';
+  render(<SpinReport report={{...spinSyntheticReport,solutions:[{...spinSyntheticReport.solutions[0],deliveryNote:note}]}}/>);
+  expect(screen.getByRole('heading',{name:'Catatan pelaksanaan'})).toBeInTheDocument();
+  expect(screen.getByText(note)).toBeVisible();
  });
  it('displays verified catalog options for review without suggesting a definite offer or price',()=>{
   render(<SpinReport report={{...spinSyntheticReport,solutions:[],exploration:spinSyntheticReport.solutions,investments:[],advisory:{status:'review_required',title:'Opsi program untuk dibahas bersama',description:'Kebutuhan proses dan pembelajaran perlu diselaraskan.',reasons:['Pelatihan saja belum cukup.']}}}/>);

@@ -27,8 +27,10 @@ export default async function ProposalPage({
       const response = await fetch(url, { cache: "no-store" });
       if (response.ok) {
         view = await response.json() as ProposalView;
-        url.searchParams.set("format", "pdf");
-        downloadUrl = url.toString();
+        if (view.proposal.documentKind !== 'preliminary') {
+          url.searchParams.set("format", "pdf");
+          downloadUrl = url.toString();
+        }
       }
     } catch {
       // Show the same non-disclosing state for an unavailable API or invalid link.

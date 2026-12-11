@@ -1,3 +1,14 @@
+.executiveSummary{background:#eaf2fd;padding:18px 20px;margin-bottom:24px;border-radius:6px}
+.executiveSummary p{margin-top:8px!important;max-width:76ch}
+.needsTable{border-collapse:collapse;width:100%;table-layout:fixed;margin-top:16px}
+.needsTable :is(th,td){border:1px solid #cad8ea;vertical-align:top;padding:11px 13px;text-align:left}
+.needsTable thead{background:linear-gradient(100deg,#102a4ef2,#153762c7),url('/diagnosis/report-table-header.webp') center right/cover #102a4e;color:white}
+.needsTable thead th:first-child{width:25%;min-width:7rem}
+.needsTable tbody th{background:#edf3fa;color:#12315e}
+.needsTable tbody tr:nth-child(even) td{background:#f8fafd}
+.report .needsTable .summaryPoints{gap:5px}
+.secondaryAction{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;margin-top:8px;padding:9px 14px;border:1px solid #b5c7e7;border-radius:8px;color:#0b2c6b;font-weight:650;text-decoration:none}
+@container(max-width:440px){.needsTable thead th:first-child{width:30%}.needsTable :is(th,td){padding:8px;font-size:12px}.report .needsTable .summaryPoints{font-size:12px;padding-left:14px}}
 .report{--ink:#0b2c6b;--muted:#526479;--line:#dce4ef;--wash:#f3f6fb;color:#24364b;font-size:14px;line-height:1.65;overflow-wrap:anywhere;container-type:inline-size;background:white}
 .report *{box-sizing:border-box}.report :is(h1,h2,h3,h4,p,dl,dd,ul,ol){margin:0}.report :is(h1,h2,h3,h4){color:var(--ink);text-wrap:balance}.report p{text-wrap:pretty}.report a:focus-visible,.report summary:focus-visible{outline:2px solid var(--ink);outline-offset:5px}.report ::selection{background:#cfe1ff;color:var(--ink)}
 .masthead{background:linear-gradient(116deg,#ffffff 21%,#e8f0fb 67%,#c9dbf0 100%);color:var(--ink);display:flex;justify-content:space-between;align-items:flex-end;gap:28px;padding:32px;border-radius:8px 8px 0 0}.masthead img{width:145px;height:auto;margin-bottom:14px;object-fit:contain}.masthead h1{color:var(--ink);font-size:clamp(23px,3.3cqi,32px);line-height:1.2;max-width:23ch;font-weight:650}.company{margin-top:14px!important;font-size:16px;color:#284664}.reference{font-size:12px;flex-shrink:0;display:grid;gap:12px}.reference dt{color:#405779}.reference dd{font-variant-numeric:tabular-nums;color:var(--ink)}

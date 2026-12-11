@@ -4,22 +4,29 @@ import { SpinReport } from './spin-report';
 import { spinSyntheticReport } from '@/test/fixtures/spin-report';
 
 describe('consulting report dashboard',()=>{
- it('uses context in the paragraph and removes repeated snapshot details',()=>{
+ it('includes context in the table without duplicating the underlying snapshot',()=>{
   render(<SpinReport report={{...spinSyntheticReport,summary:{...spinSyntheticReport.summary,situation:'Konteks satu · Konteks dua'},snapshot:[{label:'Kebutuhan',value:'Kebutuhan A; Kebutuhan B'}]}}/>);
-  expect(screen.getByText('Konteks satu. Konteks dua.').tagName).toBe('P');
+  expect(screen.getByText('Konteks satu').tagName).toBe('LI');
+  expect(screen.getByText('Konteks dua').tagName).toBe('LI');
   expect(screen.queryByText(/Kebutuhan A/)).not.toBeInTheDocument();
  });
- it('keeps the complete sequence of responses in the paragraph',()=>{
+ it('keeps the complete sequence of answers in the table',()=>{
   render(<SpinReport report={{...spinSyntheticReport,summary:{...spinSyntheticReport.summary,problem:'Koordinasi belum lancar. · Informasi berbeda.; Proses berubah. · Dukungan terbatas. · Hambatan lainnya.'}}}/>);
-  expect(screen.getByText(/Koordinasi belum lancar.*Dukungan terbatas/).tagName).toBe('P');
+  expect(screen.getByText('Koordinasi belum lancar.').tagName).toBe('LI');
+  expect(screen.getByText('Hambatan lainnya.').tagName).toBe('LI');
+  expect(screen.getByText('Dukungan terbatas.')).toBeInTheDocument();
  });
- it('connects need, outcomes and competencies without exposing a price',()=>{
-  render(<SpinReport report={spinSyntheticReport}/>);
-  expect(screen.getByRole('heading',{name:'Arah pengembangan, dalam satu pandangan'})).toBeInTheDocument();
+ it('shows program evidence and competencies in the report and prices only in the indicative proposal',()=>{
+  const {rerender}=render(<SpinReport report={spinSyntheticReport}/>);
+  expect(screen.getByRole('heading',{name:'Arah Pengembangan'})).toBeInTheDocument();
+  expect(screen.getByRole('table')).toBeInTheDocument();
   expect(screen.getByText('Meeting Leadership')).toBeInTheDocument();
   expect(screen.queryByText(/Rp\s*25\.000\.000/)).not.toBeInTheDocument();
-  expect(screen.getByText(/menggambarkan fokus pengembangan program/)).toBeInTheDocument();
+  expect(screen.getByText(/bukan skor atau hasil pengukuran/)).toBeInTheDocument();
   expect(screen.getByText('Lihat materi dan komponen program').tagName).toBe('SUMMARY');
+  rerender(<SpinReport report={spinSyntheticReport} indicative/>);
+  expect(screen.getByText(/Rp\s*25\.000\.000/)).toBeInTheDocument();
+  expect(screen.queryByText(/total sebelum pajak/i)).not.toBeInTheDocument();
  });
  it('displays verified catalog options for review without suggesting a definite offer or price',()=>{
   render(<SpinReport report={{...spinSyntheticReport,solutions:[],exploration:spinSyntheticReport.solutions,investments:[],advisory:{status:'review_required',title:'Opsi program untuk dibahas bersama',description:'Kebutuhan proses dan pembelajaran perlu diselaraskan.',reasons:['Pelatihan saja belum cukup.']}}}/>);

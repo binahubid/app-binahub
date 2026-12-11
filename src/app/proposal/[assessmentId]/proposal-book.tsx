@@ -13,6 +13,7 @@ export type ProposalView = {
   challenge: string;
   issuedAt: string;
   locale: "id" | "en";
+  indicativeRates?: { code: string; name: string; duration: string; pricing: { dailyRateIdr: number; includedParticipants: number; additionalParticipantRateIdr: number } | null }[];
   proposal: {
     documentKind?: "preliminary" | "commercial";
     proposalType?: "standard" | "custom";
@@ -47,7 +48,7 @@ export type ProposalView = {
 const copy = {
   id: {
     confidential: "Disiapkan khusus untuk penerima",
-    preliminary: "Rekomendasi Awal",
+    preliminary: "Proposal Indikatif",
     proposal: "Proposal Solusi",
     preparedFor: "Disusun untuk",
     issued: "Diterbitkan",
@@ -83,7 +84,7 @@ const copy = {
   },
   en: {
     confidential: "Prepared exclusively for the recipient",
-    preliminary: "Preliminary Recommendation",
+    preliminary: "Preliminary Proposal",
     proposal: "Solution Proposal",
     preparedFor: "Prepared for",
     issued: "Issued",
@@ -154,8 +155,15 @@ export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downlo
   const t = copy[view.locale];
   const proposal = clientProposalCopy(view.proposal);
   const discussion = proposal.consultationUrl;
-  const pages = t.pages.filter((_, index) => index !== 4);
-  const title = proposal.documentKind === "preliminary" && !discussion ? t.preliminary : t.proposal;
+  const indicative = proposal.documentKind === "preliminary";
+  const rates = indicative ? view.indicativeRates ?? [] : [];
+  const hasRates = rates.length > 0;
+  const priceTitle = view.locale === "en" ? "Indicative rates" : "Rincian Harga Indikatif";
+  const pages = t.pages.flatMap((label, index) => index === 4 ? (hasRates ? [priceTitle] : []) : [label]);
+  const title = indicative ? t.preliminary : t.proposal;
+  const currency = (amount: number) => new Intl.NumberFormat(view.locale === "en" ? "en-US" : "id-ID", {
+    style: "currency", currency: "IDR", maximumFractionDigits: 0,
+  }).format(amount);
   const date = new Date(view.issuedAt).toLocaleDateString(view.locale === "en" ? "en-US" : "id-ID", { day: "numeric", month: "long", year: "numeric" });
   const solutions = proposal.selectedSolutions || [];
 
@@ -234,12 +242,28 @@ export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downlo
       {proposal.timeline && <p className="mb-6 border-t border-[#accdc0] pt-4 text-sm text-[#334357]"><strong className="mr-3 text-[#153c39]">{t.schedule}</strong>{proposal.timeline}</p>}
       <Folio label={pages[3]} number={4} total={pages.length} />
     </div>,
+    ...(hasRates ? [<div key="rates" className="flex min-h-full flex-col">
+      <div className="mb-6 grid gap-6 border-t border-[#accdc0] pt-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <PageHeading title={priceTitle} />
+        <div className="divide-y divide-[#accdc0]">
+          {rates.map(item => <section key={item.code} className="bg-[#f9fcf8] p-4">
+            <h3 className="font-bold text-[#153c39]">{item.code} | {item.name}</h3>
+            <p className="mt-2 text-sm">{item.duration}</p>
+            {item.pricing ? <ul className="mt-3 list-disc space-y-2 pl-5 text-sm">
+              <li>{currency(item.pricing.dailyRateIdr)} {view.locale === "en" ? "per day, up to" : "per hari, hingga"} {item.pricing.includedParticipants} {view.locale === "en" ? "participants" : "peserta"}</li>
+              <li>{currency(item.pricing.additionalParticipantRateIdr)} {view.locale === "en" ? "per extra participant per day" : "per peserta tambahan per hari"}</li>
+            </ul> : <p className="mt-2 text-sm">{view.locale === "en" ? "Rates depend on the agreed scope." : "Biaya ditentukan sesuai ruang lingkup yang disepakati."}</p>}
+          </section>)}
+        </div>
+      </div>
+      <Folio label={pages[4]} number={5} total={pages.length} />
+    </div>] : []),
     <div key="next" className="flex min-h-full flex-col">
       <div className="mb-7 grid gap-6 border-t border-[#accdc0] pt-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <PageHeading title={t.next} />
         <div className="bg-[#153f3a] p-5 text-white">
           <p className="text-base font-medium leading-relaxed">{proposal.nextStep || t.nextBody}</p>
-          {discussion && <a href={discussion} className="mt-3 inline-flex min-h-11 items-center gap-2 font-semibold text-[#daf1e5] underline underline-offset-4" referrerPolicy="no-referrer">{t.discussWithBinaHub}<ArrowRight size={16} aria-hidden="true" /></a>}
+          {discussion && <a href={discussion} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md bg-[#daf1e5] px-4 font-semibold text-[#153f3a]" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{view.locale === "en" ? "Book a consultation" : "Janji Temu"}<ArrowRight size={16} aria-hidden="true" /></a>}
         </div>
       </div>
       <div className="mb-8 border-t border-[#accdc0] pt-6"><p className="text-sm leading-6 text-[#334357]">{t.about}</p><ProposalBrand className="mt-6" /><p className="mt-1 text-xs text-[#3b625c]">PT Binahub Solusi Transformasi</p></div>
@@ -249,7 +273,7 @@ export function ProposalBook({ view, downloadUrl }: { view: ProposalView; downlo
 
   return <main className={`${styles.stage} min-h-screen px-4 pb-7 pt-5 text-[#172941] sm:px-8 sm:pt-7`}>
     <div className="mx-auto max-w-[1040px]">
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-[#D7D6D0] pb-4"><div><ProposalBrand /><p className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.15em] text-[#78818A]">{t.confidential}</p></div><a href={downloadUrl} download referrerPolicy="no-referrer" className="inline-flex min-h-10 items-center gap-2 border border-[#AEB6BF] bg-white px-4 text-xs font-semibold text-[#173560] transition-colors hover:bg-[#E8ECF0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#173560]"><ArrowDownToLine size={15} />{t.download}</a></header>
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-[#D7D6D0] pb-4"><div><ProposalBrand /><p className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.15em] text-[#78818A]">{t.confidential}</p></div>{!indicative&&downloadUrl&&<a href={downloadUrl} download referrerPolicy="no-referrer" className="inline-flex min-h-10 items-center gap-2 border border-[#AEB6BF] bg-white px-4 text-xs font-semibold text-[#173560] transition-colors hover:bg-[#E8ECF0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#173560]"><ArrowDownToLine size={15} />{t.download}</a>}</header>
       <div className="mb-3 flex items-center justify-between gap-4 text-[11px] font-medium text-[#6B7683]"><span>{pages[page]} · {page + 1} / {pages.length}</span><span className="hidden sm:inline">{t.keyboard}</span></div>
       <div className={`${styles.book} relative mx-auto h-[min(76vh,850px)] min-h-[550px] max-w-[760px] sm:min-h-[610px]`} onTouchStart={(event) => { touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }} onTouchEnd={(event) => { const start = touchStart.current; touchStart.current = null; if (!start) return; const dx = event.changedTouches[0].clientX - start.x; const dy = event.changedTouches[0].clientY - start.y; if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.3) changePage(page + (dx < 0 ? 1 : -1)); }}>
         <AnimatePresence mode="wait" initial={false}>

@@ -12,6 +12,7 @@ export type PEPractice={focus:string;context:string;successIndicator:string;foll
 export type PEReviewAccess={shared:boolean;evaluationConsent:boolean;exportConsent?:boolean;clarity:number|null;usefulness:number|null};
 export type PEHistory={id:string;status:'draft'|'submitted';createdAt:string;retentionUntil:string;answeredCount:number};
 export type PEReport={goal:string;methodology:string;priorityExplanation:string;notice:string;
+  narrative?:{personalSummary:string;scoreInterpretation:string;developmentRationale:{code:string;text:string}[];programRationale:{code:string;text:string}[]};
   metadata?:{instrumentId:string;instrumentVersion:string;scoringVersion:string;reportVersion:string;priorityVersion:string;assessmentDate:string;generatedAt:string;releaseStatus:string;freeResultHours?:number|null;displayScoringVersion?:string};
   summary?:{role:string;goal:string;expectedCount:number;answeredCount:number;naCount:number;areasWithBothMethods:number;focusNames:string[];description:string};
   privacy?:{purpose:string;access:string;retentionUntil:string;contact:string;process:string};

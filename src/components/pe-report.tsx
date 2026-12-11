@@ -38,6 +38,9 @@ export function PEResult({ report, retentionUntil, headingLevel = 2, presentatio
     <div className={reference ? styles.reportBody : 'px-5 sm:px-8'}>
       <section id={target('summary')} aria-labelledby={target('summary-heading')} className="scroll-mt-6 py-6 sm:py-7">
         <Heading id={target('summary-heading')} className="text-xl font-semibold text-[#0B2C6B]">Ringkasan Anda</Heading>
+        <div className="mt-3 max-w-3xl space-y-2 text-sm leading-7 text-slate-700">
+          <p>{report.narrative?.personalSummary ?? (report.priorities.length ? `Untuk mendukung tujuan pengembangan Anda, mulai dengan ${report.priorities.map(item => item.name).join(' dan ')}.` : 'Gunakan profil ini untuk mengenali area yang ingin Anda latih lebih lanjut.')}</p>
+        </div>
         <div className={reference ? `mt-5 grid ${styles.reportSummary}` : 'mt-5 grid gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'}>
           <PEProfileChart areas={report.areas} combined />
           <aside aria-label="Fokus pengembangan Anda" className={reference ? styles.focusPanel : 'min-w-0 border-t border-slate-200 pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0'}>
@@ -46,6 +49,7 @@ export function PEResult({ report, retentionUntil, headingLevel = 2, presentatio
               : <p className="mt-2 text-sm leading-6 text-slate-600">Belum cukup bukti atau relevansi untuk menetapkan fokus latihan. Gunakan profil sebagai awal refleksi.</p>}
           </aside>
         </div>
+        <p className="mt-5 max-w-3xl text-sm leading-7 text-slate-600">{report.narrative?.scoreInterpretation ?? 'Pengalaman nyata mencerminkan jawaban tentang pekerjaan sehari-hari. Studi kasus menunjukkan cara Anda menanggapi situasi yang disajikan. Jika hasilnya berbeda, gunakan perbedaan itu sebagai bahan refleksi saat memilih latihan.'}</p>
         <div className="mt-6 border-t border-slate-100 pt-4"><p className="text-xs font-medium text-slate-500">Tujuan pengembangan{report.summary?.role ? ` · ${report.summary.role}` : ''}</p><p className="mt-1.5 max-w-3xl break-words text-sm leading-7 text-slate-800">{report.goal}</p></div>
       </section>
 
@@ -55,7 +59,7 @@ export function PEResult({ report, retentionUntil, headingLevel = 2, presentatio
         {report.priorities.length === 0 ? <p className="mt-5 text-sm leading-7 text-slate-600">Belum cukup bukti atau relevansi untuk menentukan fokus. Gunakan hasil sebagai awal percakapan pengembangan.</p>
           : <ol className="mt-6 divide-y divide-slate-200">{report.priorities.map((priority, index) => <li id={target(`practice-${priority.code}`)} key={priority.code} className="scroll-mt-6 py-6 first:pt-0 last:pb-0">
             <div className="flex items-start gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-[#0B2C6B]" aria-hidden="true">{index + 1}</span>
-              <div className="min-w-0"><Subheading className="text-lg font-semibold text-[#0B2C6B]">{priority.name}</Subheading><p className="mt-2 max-w-3xl text-sm leading-7 text-slate-600">{priority.reason}</p></div></div>
+              <div className="min-w-0"><Subheading className="text-lg font-semibold text-[#0B2C6B]">{priority.name}</Subheading><p className="mt-2 max-w-3xl text-sm leading-7 text-slate-600">{report.narrative?.developmentRationale.find(item => item.code === priority.code)?.text ?? priority.reason}</p></div></div>
             {priority.practice && <dl className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2">
               {[{ title: 'Mulai dari sini', value: priority.practice.focus }, { title: 'Terapkan dalam pekerjaan', value: priority.practice.context },
                 { title: 'Amati perkembangannya', value: priority.practice.successIndicator }]
@@ -87,8 +91,8 @@ export function PEResult({ report, retentionUntil, headingLevel = 2, presentatio
 
       {!!report.solutions?.items.length && <section aria-labelledby={target('solutions-heading')} className="border-t border-slate-200 py-7 sm:py-8">
         <Heading id={target('solutions-heading')} className="text-xl font-semibold text-[#0B2C6B]">Pilihan pengembangan terkait</Heading>
-        <div className="mt-5 divide-y divide-slate-200">{report.solutions.items.map(solution => <a key={solution.title} href={solution.code&&/^SS-\d{2}$/.test(solution.code)?`/catalog?solution=${encodeURIComponent(solution.code)}`:solution.url} className="flex min-h-11 items-start justify-between gap-4 py-4 first:pt-0 hover:underline underline-offset-4">
-          <div><Subheading className="font-semibold text-[#0B2C6B]">{solution.title}</Subheading><p className="mt-2 text-sm leading-7 text-slate-600">{solution.reason}</p><span className="mt-2 inline-block text-sm font-medium text-[#0B2C6B]">Lihat program</span></div><ArrowRight size={18} aria-hidden="true" className="mt-1 shrink-0 text-[#0B2C6B]" />
+        <div className="mt-5 divide-y divide-slate-200">{report.solutions.items.map(solution => <a key={solution.title} href={solution.code&&/^SS-\d{2}$/.test(solution.code)?`https://binahub.id/id/pricing/?solution=${encodeURIComponent(solution.code)}`:'https://binahub.id/id/pricing/'} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-start justify-between gap-4 py-4 first:pt-0 hover:underline underline-offset-4">
+          <div><Subheading className="font-semibold text-[#0B2C6B]">{solution.title}</Subheading><p className="mt-2 text-sm leading-7 text-slate-600">{report.narrative?.programRationale.find(item => item.code === solution.code)?.text ?? solution.reason}</p><span className="mt-2 inline-block text-sm font-medium text-[#0B2C6B]">Lihat program</span></div><ArrowRight size={18} aria-hidden="true" className="mt-1 shrink-0 text-[#0B2C6B]" />
         </a>)}</div>
       </section>}
 

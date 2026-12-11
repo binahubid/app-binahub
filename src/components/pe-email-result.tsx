@@ -12,7 +12,7 @@ import { DiagnosisShell } from './diagnosis-shell';
 import shared from './diagnosis.module.css';
 import styles from './pe-diagnosis.module.css';
 
-type Result = { report: PEReport; access: PEReviewAccess; retentionUntil: string };
+type Result = { report: PEReport; access: PEReviewAccess; retentionUntil: string; bookingUrl?: string };
 const validId = (id: string) => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
 export function PEEmailResult() {
   const params = useSearchParams(), id = params.get('attempt') || '';
@@ -84,7 +84,7 @@ function PEEmailResultBody({ id }: { id: string }) {
     <div className={hasResult ? styles.layout : styles.accessLayout}>
       {deleted ? <section className={styles.receipt}><h1>Pengisian sudah dihapus.</h1><p>Jawaban, hasil, dan akses terkait pengisian ini telah dihapus dari sistem aktif.</p><Link href="/diagnose" className={`${shared.primaryButton} mt-6`}>Pilihan diagnosis<ArrowRight size={16} aria-hidden="true" /></Link></section>
         : result ? <div ref={resultContainer} tabIndex={-1} aria-label="Hasil Self Diagnostic Anda"><PEResult report={result.report} retentionUntil={result.retentionUntil} headingLevel={1} presentation="reference" />
-          <PEConsultationRequest key={id} id={id} shared={result.access.shared} className={styles.resultExtras}/>
+          <PEConsultationRequest key={id} id={id} bookingUrl={result.bookingUrl} shared={result.access.shared} className={styles.resultExtras}/>
           <PEReviewAccessPanel id={id} access={result.access} token={async () => ''} className={styles.privacyExtras} onChange={access => setResult({ ...result, access })} update={body => guestRequest(`/${id}/result`, 'PATCH', body)}
             onErase={async () => { await guestRequest(`/${id}/result`, 'DELETE'); setResult(null); setDeleted(true); }} /></div>
         : <div className={styles.accessGrid}><div className={styles.accessStory}>

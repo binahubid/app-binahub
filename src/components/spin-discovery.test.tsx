@@ -47,9 +47,9 @@ describe('SPIN client experience',()=>{
  it('renders the dashboard report with no internal statuses or expiry promises',()=>{
  render(<SpinReport report={spinSyntheticReport}/>);
  expect(screen.getAllByRole('heading',{level:2})).toHaveLength(4);
- expect(screen.getByText('Lihat konteks dan rincian kebutuhan').tagName).toBe('SUMMARY');
+ expect(screen.getByRole('table')).toBeInTheDocument();
  expect(screen.getAllByRole('heading',{name:'Meeting Excellence & Facilitation'})).toHaveLength(1);
- expect(screen.getByText(/Rp.*25/)).toBeVisible();
+ expect(screen.queryByText(/Rp.*25/)).not.toBeInTheDocument();
  expect(document.body.textContent).not.toMatch(/prepared_not_active|fitType|leadTemperature|manual_review|katalog dasar|proposal standar|proposal custom|masa berlaku/i);
  });
 });

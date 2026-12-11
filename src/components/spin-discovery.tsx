@@ -47,7 +47,7 @@ export function SpinDiscovery(){
  const [challenge,setChallenge]=useState(''),[challengeAnswer,setChallengeAnswer]=useState('');
  const [turnstile,setTurnstile]=useState<SpinTurnstileConfig>(),[turnstileToken,setTurnstileToken]=useState(''),[verificationRevision,setVerificationRevision]=useState(0);
  const [website,setWebsite]=useState(''),[reload,setReload]=useState(0);
- const session=useRef<{id:string;key:string}|null>(null),current=useRef<SpinAttempt|null>(null),latest=useRef<SpinAnswers>({}),confirmation=useRef<SpinConfirmation|null>(null),chain=useRef<Promise<unknown>>(Promise.resolve()),submitKey=useRef(''),lock=useRef(false),heading=useRef<HTMLHeadingElement>(null),mounted=useRef(true),dirty=useRef(false),autosave=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const session=useRef<{id:string;key:string}|null>(null),current=useRef<SpinAttempt|null>(null),latest=useRef<SpinAnswers>({}),confirmation=useRef<SpinConfirmation|null>(null),chain=useRef<Promise<unknown>>(Promise.resolve()),submitKey=useRef(''),lock=useRef(false),heading=useRef<HTMLHeadingElement>(null),mounted=useRef(true),autosave=useRef<ReturnType<typeof setTimeout>|null>(null);
  useEffect(()=>{mounted.current=true;let active=true;
  void spinRequest<{definition:SpinDefinition;available:boolean}>('',undefined,'GET').then(async data=>{
  if(!active)return;setDefinition(data.definition);setAvailable(data.available);
@@ -59,19 +59,36 @@ export function SpinDiscovery(){
  }).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});
  return()=>{active=false;mounted.current=false;if(autosave.current)clearTimeout(autosave.current);};},[reload]);
  useEffect(()=>{heading.current?.focus();},[screen,attempt?.status]);
- useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(dirty.current){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[]);
+ const protectForm=attempt?.status==='draft'&&(screen>0||Object.keys(answers).length>0);
+ useEffect(()=>{
+  if(!protectForm)return;
+  const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};
+  const href=window.location.href;
+  const guard=()=>window.history.pushState({...window.history.state,spinExitGuard:true},'',href);
+  if(!window.history.state?.spinExitGuard)guard();
+  const back=()=>{
+   if(window.location.href!==href)return;
+   if(!window.confirm('Tinggalkan pengisian? Anda dapat melanjutkan dari jawaban yang sudah tersimpan.')){guard();return;}
+   window.removeEventListener('beforeunload',warn);
+   window.removeEventListener('popstate',back);
+   window.history.back();
+  };
+  window.addEventListener('beforeunload',warn);
+  window.addEventListener('popstate',back);
+  return()=>{window.removeEventListener('beforeunload',warn);window.removeEventListener('popstate',back);};
+ },[protectForm]);
  function save(snapshot:SpinAnswers,confirm:SpinConfirmation|null=confirmation.current,submit?:unknown){
  const run=async()=>{if(!session.current||!current.current)throw new Error('Mulai pengisian terlebih dahulu.');
  setSaveState('Menyimpan…');
  const response=await spinRequest<{attempt:SpinAttempt;summaryHash:string}>('/'+session.current.id,{key:session.current.key,revision:current.current.revision,answers:snapshot,confirmation:confirm,...(submit?{submit}:{})},'PATCH');
  current.current=response.attempt;
- if(mounted.current){setAttempt(response.attempt);setSaveState('Tersimpan');if(latest.current===snapshot)dirty.current=false;}return response;};
+ if(mounted.current){setAttempt(response.attempt);setSaveState('Tersimpan');}return response;};
  const task=chain.current.catch(()=>{}).then(run);chain.current=task;
  return task.catch(e=>{if(mounted.current){setSaveState('Belum tersimpan');setError(e.message);}throw e;});
  }
  function change(key:string,value:SpinAnswers[string]){
  if(!definition)return;
- const next=spinSanitize(definition,{...latest.current,[key]:value});latest.current=next;setAnswers(next);setErrors({});setError('');setAck(false);dirty.current=true;
+ const next=spinSanitize(definition,{...latest.current,[key]:value});latest.current=next;setAnswers(next);setErrors({});setError('');setAck(false);
  const field=definition.fields.find(f=>f.key===key);
  if(field&&Number(field.questionId.slice(1))<=15)confirmation.current=null;
  setSaveState('Perubahan belum tersimpan');
@@ -111,7 +128,6 @@ export function SpinDiscovery(){
   const proof=turnstile?{turnstileToken}:{challengeAnswer:Number(challengeAnswer)};
   await ensureReferralCapture();
   await save(latest.current,confirmation.current,{referralConsentCode,idempotencyKey:submitKey.current,contact,processingConsent:true,marketingConsent:marketing,noticeVersion:SPIN_NOTICE_VERSION,conflictsAcknowledged:ack,...proof,website});
-  dirty.current=false;
  } catch(e) {
   if(turnstile){setTurnstileToken('');setVerificationRevision(value=>value+1);}
   if(e instanceof SpinRequestError&&e.code==='SPIN_TURNSTILE_REQUIRED'&&session.current){

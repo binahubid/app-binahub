@@ -152,6 +152,14 @@ export function LeadCaptureStep({ formData, onChange, onNext, onPrev }: LeadCapt
             />
           </div>
           <div className="space-y-1">
+            <label htmlFor="insight-department" className={labelClass}>
+              {locale === 'en' ? 'Function / Division / Department (optional)' : 'Fungsi / Divisi / Departemen (opsional)'}
+            </label>
+            <input id="insight-department" value={formData.department} maxLength={150}
+              placeholder={locale === 'en' ? 'Example: Human Resources' : 'Contoh: Sumber Daya Manusia'}
+              onChange={event => onChange({ department: event.target.value })} className={inputClass} />
+          </div>
+          <div>
             <label htmlFor="insight-role" className={labelClass}>
               <Briefcase size={14} className="text-[#D9A441]" /> {copy.fields.role}
             </label>

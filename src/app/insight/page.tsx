@@ -55,7 +55,7 @@ export default function InsightPage() {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [formData, setFormData] = useState<FormData>({
-    email: "", company: "", employees: "", name: "",
+    email: "", company: "", employees: "", name: "", department: "",
     role: "", whatsapp: "", challenge: "", target: "", industry: "", location: "",
     timeline: "unknown",
     nextStepIntent: "result_review", businessConsequence: "",

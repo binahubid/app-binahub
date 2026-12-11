@@ -5,6 +5,7 @@ export type FormData = {
   industry: string;
   location: string;
   name: string;
+  department: string;
   role: string;
   whatsapp: string;
   challenge: string;

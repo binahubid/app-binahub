@@ -38,8 +38,9 @@ describe('consulting report dashboard',()=>{
  });
  it('reads an unchanged legacy report honestly without inventing competencies or catalog options',()=>{
   render(<SpinReport report={{...spinSyntheticReport,solutions:[],investments:[]}}/>);
-  expect(screen.getByRole('heading',{name:'Belum ada program yang ditetapkan'})).toBeInTheDocument();
+  expect(screen.getByRole('heading',{name:'Opsi pengembangan'})).toBeInTheDocument();
+  expect(screen.getByRole('heading',{name:'Diagnosis Tim/Organisasi'})).toBeInTheDocument();
   expect(screen.queryByText('Meeting Leadership')).not.toBeInTheDocument();
-  expect(screen.getByRole('link',{name:/Bahas kebutuhan/})).toHaveAttribute('href','mailto:admin@binahub.id');
+  expect(screen.getByRole('link',{name:'Hubungi tim BinaHub'})).toHaveAttribute('href','mailto:admin@binahub.id');
  });
 });

@@ -132,8 +132,8 @@ export function PEGuestAssessment() {
     }
     const value = current.current || { id: crypto.randomUUID(), draftKey: makeGuestKey(), name: name.trim(), email: email.trim().toLowerCase(), whatsapp: phone, context,
       responses: {}, baseResponses: {}, revision: 0, expiresAt: Date.now() + 7 * 86_400_000 };
-    await ensureReferralCapture();
-    const prepared = { ...value, referralConsentCode };
+    const capturedReferralCode = await ensureReferralCapture();
+    const prepared = { ...value, referralConsentCode: capturedReferralCode ?? referralConsentCode };
     await persist(prepared);
     const reply = await guestRequest<Reply>('', 'POST', payload(prepared, definition));
     await persist({ ...prepared, revision: reply.attempt.revision, responses: reply.attempt.responses, baseResponses: reply.attempt.responses });

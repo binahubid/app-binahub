@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { assessmentDashboard, assessmentFixture } from "@/test/fixtures/assessment-admin";
 import type { AssessmentRecord } from "../_lib/types";
 import { AssessmentPanel } from "./assessment-panel";
@@ -48,37 +48,26 @@ describe("Self Diagnostic Admin workspace", () => {
     expect(screen.queryByRole("button", { name: /Buka Self Diagnostic Nadia/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Buka Self Diagnostic Dina/ })).toBeInTheDocument();
   });
-  it("requires explicit confirmation before requesting a real proposal", async () => {
-    render(<Harness records={[assessmentFixture({ proposalStatus: "Gagal Otomatis" })]} />);
+  it.each(["Belum Diminta", "Diminta", "Gagal Otomatis"])("pauses automatic assessment proposals for %s", proposalStatus => {
+    render(<Harness records={[assessmentFixture({ proposalStatus })]} />);
     tab("Proposal");
-    fireEvent.click(screen.getByRole("button", { name: "Coba ulang proposal" }));
+    expect(screen.getByText("Pengiriman otomatis dijeda")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Buat & kirim proposal standar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Coba ulang proposal" })).not.toBeInTheDocument();
+    expect(screen.getByText("Draf standar yang perlu peninjauan")).toBeInTheDocument();
     expect(action).not.toHaveBeenCalled();
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("Email: nadia@example.com")).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Coba lagi" }));
-    await waitFor(() => expect(action).toHaveBeenCalledWith("/api/admin/assessments", expect.objectContaining({ method: "POST", body: JSON.stringify({ id: "demo-assessment-1", action: "request_proposal" }) })));
-    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
-  });
-  it("keeps confirmation open when the request fails", async () => {
-    action.mockRejectedValueOnce(new Error("Koneksi terputus"));
-    render(<Harness records={[assessmentFixture()]} />);
-    tab("Proposal");
-    fireEvent.click(screen.getByRole("button", { name: "Buat & kirim proposal standar" }));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Buat & kirim" }));
-    await waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent("Koneksi terputus"));
-    expect(refresh).not.toHaveBeenCalled();
   });
   it("blocks another send while the automatic proposal is processing", () => {
     render(<Harness records={[assessmentFixture({ proposalStatus: "Sedang Disusun" })]} />);
     tab("Proposal");
-    expect(screen.getByRole("button", { name: "Sedang diproses" })).toBeDisabled();
+    expect(screen.getByText("Pengiriman otomatis dijeda")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Draf standar yang perlu peninjauan"));
     expect(screen.getByRole("button", { name: "Siapkan draf untuk ditinjau" })).toBeDisabled();
   });
   it("protects uncertain delivery from accidental duplicate sends", () => {
     render(<Harness records={[assessmentFixture({ proposalStatus: "Perlu Rekonsiliasi" })]} />);
     tab("Proposal");
-    expect(screen.getByRole("button", { name: "Buat & kirim proposal standar" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Buat & kirim proposal standar" })).not.toBeInTheDocument();
     expect(screen.getByText(/klien tidak menerima proposal ganda/)).toBeInTheDocument();
   });
   it("does not offer a new automatic proposal after delivery", () => {

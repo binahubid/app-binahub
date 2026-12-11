@@ -126,8 +126,8 @@ export function SpinDiscovery(){
  lock.current=true;setBusy(true);setError('');if(!submitKey.current)submitKey.current=spinNewKey();
  try {
   const proof=turnstile?{turnstileToken}:{challengeAnswer:Number(challengeAnswer)};
-  await ensureReferralCapture();
-  await save(latest.current,confirmation.current,{referralConsentCode,idempotencyKey:submitKey.current,contact,processingConsent:true,marketingConsent:marketing,noticeVersion:SPIN_NOTICE_VERSION,conflictsAcknowledged:ack,...proof,website});
+  const capturedReferralCode = await ensureReferralCapture();
+  await save(latest.current,confirmation.current,{referralConsentCode:capturedReferralCode ?? referralConsentCode,idempotencyKey:submitKey.current,contact,processingConsent:true,marketingConsent:marketing,noticeVersion:SPIN_NOTICE_VERSION,conflictsAcknowledged:ack,...proof,website});
  } catch(e) {
   if(turnstile){setTurnstileToken('');setVerificationRevision(value=>value+1);}
   if(e instanceof SpinRequestError&&e.code==='SPIN_TURNSTILE_REQUIRED'&&session.current){

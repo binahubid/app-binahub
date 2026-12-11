@@ -176,9 +176,9 @@ export default function InsightPage() {
     submittingRef.current = true;
     setIsSubmitting(true);
     try {
-      await ensureReferralCapture();
+      const capturedReferralCode = await ensureReferralCapture();
       await submitAssessment({
-        ...formData, answers, referralConsentCode,
+        ...formData, answers, referralConsentCode: capturedReferralCode ?? referralConsentCode,
         journeyId: readAssessmentJourneyId(window.location.search),
         attribution: readAssessmentAttribution(window.location.search, window.location.href, document.referrer),
         locale,

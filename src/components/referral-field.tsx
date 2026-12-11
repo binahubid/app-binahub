@@ -70,7 +70,7 @@ export function ReferralField({ locale = "id", onConsent, disabled, booking }: {
       <label htmlFor={id} className="block font-semibold text-[#0B2C6B]">{t.code}</label>
       <div className="flex flex-wrap items-center gap-2" aria-busy={busy}>
         <input id={id} type="text" maxLength={13} autoComplete="off" spellCheck={false}
-          placeholder="BH-XXXXXXXXXX" value={context?.code ?? code} readOnly={busy || Boolean(context)} disabled={disabled}
+          placeholder="CG8HG6" value={context?.code ?? code} readOnly={busy || Boolean(context)} disabled={disabled}
           aria-invalid={!context && error === "invalid"}
           aria-describedby={context ? id + "-recorded" : error ? id + "-error" : undefined}
           onChange={(e) => { setCode(e.target.value.toUpperCase()); setError(undefined); }}

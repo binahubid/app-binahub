@@ -168,19 +168,9 @@ describe('server diagnosis inbox preserves existing admin actions', () => {
     render(<Harness initialId="old" />);
     await screen.findByRole('heading', { name: 'Arsip lama' });
     fireEvent.click(screen.getByRole('tab', { name: 'Proposal' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Buat & kirim proposal standar' }));
-    expect(mocks.action).not.toHaveBeenCalled(); expect(screen.getByRole('dialog')).toHaveTextContent('Email: nadia@example.com');
-  });
-
-  it('keeps send confirmation and refreshes server data after an explicit action', async () => {
-    render(<Harness initialId="first" />); await screen.findByRole('heading', { name: 'Nadia' });
-    fireEvent.click(screen.getByRole('tab', { name: 'Proposal' })); fireEvent.click(screen.getByRole('button', { name: 'Buat & kirim proposal standar' }));
+    expect(screen.getByText('Pengiriman otomatis dijeda')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Buat & kirim proposal standar' })).not.toBeInTheDocument();
     expect(mocks.action).not.toHaveBeenCalled();
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Buat & kirim' }));
-    await waitFor(() => expect(mocks.action).toHaveBeenCalledOnce());
-    expect(mocks.action.mock.calls[0]).toEqual(['/api/admin/assessments', expect.objectContaining({ method: 'POST', body: JSON.stringify({ id: 'first', action: 'request_proposal' }) })]);
-    await waitFor(() => expect(mocks.fetch.mock.calls.filter(([url]) => url.includes('id=first')).length).toBeGreaterThan(1));
-    expect(mocks.refresh).not.toHaveBeenCalled();
   });
 
   it('recovers out-of-range pages after records disappear', async () => {

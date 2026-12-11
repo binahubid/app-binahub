@@ -55,6 +55,7 @@ export async function ensureReferralCapture() {
     const code = referralCodeFromLink(window.location.search);
     if (code && !lastContext?.context) await applyReferral(code, "link");
   }
+  return lastContext?.context?.code;
 }
 
 export async function getReferral(): Promise<CaptureReply> {

@@ -274,7 +274,7 @@ export function ConsultantOverview() {
         <div className={s.homeReferralIcon}><Network size={20} aria-hidden="true" /></div>
         <div>
           <h2 id="home-referral-title">{t("Referral saya")}</h2>
-          <p>{referralSummary ? t("{0} referral baru · {1} sedang ditangani", [referralSummary.incoming + referralSummary.verified, referralSummary.inProgress])
+          <p>{referralSummary ? t("{0} referral baru · {1} peluang aktif", [referralSummary.incoming + referralSummary.verified, referralSummary.inProgress])
             : t("Bagikan tautan dan pantau referral yang masuk.")}</p>
         </div>
         <Link className={s.homeActionLink} href="/konsultan/referrals">{t("Buka referral")} <ChevronRight size={16} aria-hidden="true" /></Link>

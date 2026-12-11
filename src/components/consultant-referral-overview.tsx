@@ -9,7 +9,7 @@ import { ConsultantPending, useConsultantData } from "./consultant-data";
 import s from "./consultant.module.css";
 
 const stageLabels = {
-  incoming: "Menunggu tinjauan", verified: "Referral terverifikasi", in_progress: "Sedang ditangani",
+  incoming: "Menunggu tinjauan", verified: "Referral terverifikasi", in_progress: "Peluang aktif",
   won: "Deal berhasil", completed: "Serah terima selesai", closed: "Ditutup",
 } as const;
 const channelLabels = {
@@ -41,7 +41,7 @@ export function ConsultantReferralPanel({ data, error, retry, onPage }: {
         <div className={s.homeTeamStats}>
           <div className={s.stat}><strong>{data.totals.visits}</strong><span>{t("Kunjungan tautan")}</span></div>
           <div className={s.stat}><strong>{data.totals.incoming + data.totals.verified}</strong><span>{t("Referral baru")}</span></div>
-          <div className={s.stat}><strong>{data.totals.inProgress}</strong><span>{t("Sedang ditangani")}</span></div>
+          <div className={s.stat}><strong>{data.totals.inProgress}</strong><span>{t("Peluang aktif")}</span></div>
           <div className={s.stat}><strong>{data.totals.successful}</strong><span>{t("Berhasil")}</span></div>
         </div>
         {data.records.length ? <ul className={s.agendaRows} aria-label={t("Daftar referral")}>

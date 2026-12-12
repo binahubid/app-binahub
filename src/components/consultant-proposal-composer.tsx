@@ -295,6 +295,22 @@ export function ConsultantProposalComposer({ programs, defaults, prior, autoStar
           </div>
         ))}
       </div>
+      <section className={layout.section} aria-labelledby="proposal-measurement-title">
+        <div className={layout.sectionHeader}>
+          <h3 id="proposal-measurement-title">{t("Pengukuran keberhasilan")}</h3>
+        </div>
+        <p className={layout.fieldIntro}>{t("Isian awal diambil dari jawaban klien dan checklist. Tinjau dan sesuaikan sebelum menyimpan draf.")}</p>
+        <div className={`${layout.fields} ${layout.measurementFields}`}>
+          <label className={s.field}>{t("Kondisi awal")}
+            <textarea name="baseline" rows={3} maxLength={500} defaultValue={prior?.baseline ?? defaults?.baseline}
+              placeholder={t("Contoh: 40% sesi coaching memiliki tindak lanjut tertulis.")} />
+          </label>
+          <label className={s.field}>{t("Target keberhasilan")}
+            <textarea name="successTarget" rows={3} maxLength={500} defaultValue={prior?.successTarget ?? defaults?.successTarget}
+              placeholder={t("Contoh: 80% sesi coaching memiliki tindak lanjut tertulis dalam 60 hari.")} />
+          </label>
+        </div>
+      </section>
       <details className={layout.notes} open={Boolean(prior?.scopeNote)}>
         <summary>
           <FileText size={18} aria-hidden="true" />

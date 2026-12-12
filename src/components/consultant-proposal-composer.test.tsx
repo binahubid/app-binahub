@@ -22,7 +22,10 @@ describe("consultant proposal pricing", () => {
               additionalParticipantRateIdr: 700_000, includedParticipants: 30, halfDayMinimum: true,
             },
           ]}
-          defaults={{ days: 2, participants: 35, venue: "indoor", location: "Jakarta", spiritualOptIn: false }}
+          defaults={{
+            days: 2, participants: 35, venue: "indoor", location: "Jakarta", spiritualOptIn: false,
+            baseline: "Koordinasi antardivisi tersendat.", successTarget: "Setiap divisi menyepakati alur koordinasi.",
+          }}
           busy={false}
           autoStart={false}
           suggest={vi.fn()}
@@ -31,6 +34,12 @@ describe("consultant proposal pricing", () => {
         />
       </ConsultantLocaleProvider>,
     );
+
+    const baseline = screen.getByRole("textbox", { name: "Kondisi awal" });
+    const successTarget = screen.getByRole("textbox", { name: "Target keberhasilan" });
+    expect(baseline).toHaveValue("Koordinasi antardivisi tersendat.");
+    expect(successTarget).toHaveValue("Setiap divisi menyepakati alur koordinasi.");
+    fireEvent.change(successTarget, { target: { value: "80% keputusan tercatat dalam 60 hari." } });
 
     fireEvent.click(screen.getByText("Pilih dari katalog"));
     const search = screen.getByRole("searchbox", { name: "Cari program" });
@@ -62,6 +71,7 @@ describe("consultant proposal pricing", () => {
     fireEvent.click(create);
     expect(submit.mock.results[0]?.value).toMatchObject({
       "programPrice-SS-18": "42000000", "offerPrice-SS-11": "43000000", additionalAmount: "1000000",
+      baseline: "Koordinasi antardivisi tersendat.", successTarget: "80% keputusan tercatat dalam 60 hari.",
     });
     expect(submit.mock.results[0]?.value).not.toHaveProperty("programPrice-SS-11");
   });

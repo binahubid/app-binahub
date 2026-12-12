@@ -860,6 +860,8 @@ export function ConsultantWork({ id }: { id: string }) {
                       venue: value(f, "venue"),
                       location: value(f, "location"),
                       scopeNote: value(f, "scope"),
+                      baseline: value(f, "baseline"),
+                      successTarget: value(f, "successTarget"),
                       nextStep: value(f, "nextStep"),
                       ...(f.has("additionalComponent") ? {
                         additionalComponents: f.getAll("additionalComponent").map((name, index) => {

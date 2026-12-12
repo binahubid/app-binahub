@@ -120,6 +120,8 @@ export type Proposal = {
     venue: string;
     location: string;
     scopeNote: string;
+    baseline?: string;
+    successTarget?: string;
     nextStep?: string;
     additionalComponents?: { name: string; amountIdr: number | null }[];
     pricedSubtotal?: number | null;
@@ -202,6 +204,8 @@ export type ConsultantDetail = {
   bookingUrl?: string;
   deliveryDraft?: DeliveryOutcomes;
   proposalDefaults?: {
+    baseline?: string;
+    successTarget?: string;
     participants?: number;
     days?: number;
     venue?: string;

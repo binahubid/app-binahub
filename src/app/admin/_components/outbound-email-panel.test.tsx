@@ -65,7 +65,7 @@ describe("guided outbound workspace", () => {
   it('times out hung reads without displaying an empty target list and can retry', async () => {
     vi.useFakeTimers(); action.mockImplementation(() => new Promise(() => {})); renderPanel();
     await act(async () => { await vi.advanceTimersByTimeAsync(20001); }); expect(screen.getByRole('alert')).toHaveTextContent('terlalu lama');
-    expect(screen.queryByText('Belum ada target. Tambahkan daftar Anda untuk mulai.')).not.toBeVisible();
+    expect(screen.queryByText('Tidak ada target baru. Tambahkan daftar untuk melanjutkan.')).not.toBeVisible();
     action.mockResolvedValue(structuredClone(fixture)); await act(async () => go('Coba muat kampanye lagi'));
     expect(screen.getByRole('checkbox', { name: 'Pilih rina@example.com' })).toBeVisible();
   });
@@ -80,6 +80,24 @@ describe("guided outbound workspace", () => {
     renderPanel(); await screen.findByText("rina@example.com · Contoh");
     expect(screen.getByRole("checkbox", { name: "Pilih adi@example.com" })).toBeDisabled();
     expect(screen.queryByText("AI Lead Agent")).not.toBeInTheDocument();
+  });
+  it("selects all ready recipients and keeps sent and duplicate targets out of the default worklist", async () => {
+    const response = structuredClone(fixture);
+    response.prospects.push(
+      { ...response.prospects[0], id: "sent", name: "Dikirim", email: "sent@example.com", blockedReason: "Sudah diproses", deliveryStatus: "sent" },
+      { ...response.prospects[0], id: "duplicate", name: "Ganda", email: "duplicate@example.com", blockedReason: "Tidak lolos validasi data", validation_status: "duplicate" },
+    );
+    action.mockResolvedValue(response);
+    renderPanel();
+    await screen.findByRole("button", { name: "Pilih semua 1 target siap" });
+    go("Pilih semua 1 target siap");
+    expect(screen.getByRole("checkbox", { name: "Pilih rina@example.com" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Pilih adi@example.com" })).not.toBeChecked();
+    expect(screen.queryByRole("checkbox", { name: "Pilih sent@example.com" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Pilih duplicate@example.com" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "Status target" }), { target: { value: "history" } });
+    expect(screen.getByRole("checkbox", { name: "Pilih sent@example.com" })).toBeDisabled();
+    expect(action.mock.calls.some(([, init]) => init?.method)).toBe(false);
   });
   it("guides one step at a time; a test is optional and sending needs confirmation", async () => {
     renderPanel(); await screen.findByRole("checkbox", { name: "Pilih rina@example.com" });

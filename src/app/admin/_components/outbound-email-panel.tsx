@@ -62,7 +62,7 @@ function OutboundCampaignWorkflow({ campaign, source, batches, locale, onAction,
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState("open");
   const [pageSize, setPageSize] = useState(20);
   const [selected, setSelected] = useState<string[]>([]);
   const [importOpen, setImportOpen] = useState(false);
@@ -71,7 +71,7 @@ function OutboundCampaignWorkflow({ campaign, source, batches, locale, onAction,
   const [fileName, setFileName] = useState("");
   const [reviewNote, setReviewNote] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [confirm, setConfirm] = useState<{ kind: "test" | "send" | "approve"; requestKey: string; ids: string[]; batchId?: string } | null>(null);
+  const [confirm, setConfirm] = useState<{ kind: "test" | "send" | "approve" | "remove"; requestKey: string; ids: string[]; batchId?: string } | null>(null);
   const mutationLock = useRef(false);
   const loadSequence = useRef(0);
   const mounted = useRef(true);
@@ -119,10 +119,25 @@ function OutboundCampaignWorkflow({ campaign, source, batches, locale, onAction,
     catch (cause) { setError(cause instanceof Error ? cause.message : "Tindakan belum berhasil."); throw cause; }
     finally { mutationLock.current = false; if (mounted.current) setBusy(false); }
   };
-  const targets = (data?.prospects || []).filter((target) => `${target.name} ${target.email} ${target.company || ""}`.toLowerCase().includes(query.toLowerCase()) && (filter === "all" || (filter === "ready" ? !target.blockedReason : Boolean(target.blockedReason))));
-  const selectedTargets = (data?.prospects || []).filter((target) => selected.includes(target.id));
+  const prospects = data?.prospects || [];
+  const removable = (target: Target) => !target.deliveryStatus && ["invalid", "duplicate"].includes(target.validation_status);
+  const targetGroups: Record<string, (target: Target) => boolean> = {
+    open: (target) => !target.deliveryStatus && !removable(target),
+    ready: (target) => !target.blockedReason,
+    invalid: removable,
+    history: (target) => Boolean(target.deliveryStatus),
+  };
+  const targets = prospects.filter((target) =>
+    `${target.name} ${target.email} ${target.company || ""}`.toLowerCase().includes(query.toLowerCase())
+    && targetGroups[filter](target));
+  const selectedTargets = prospects.filter((target) => selected.includes(target.id));
   const readyTargets = targets.filter((target) => !target.blockedReason);
   const stagedBatches = batches.filter((batch) => batch.status === "staged");
+  const invalidTargets = prospects.filter(removable);
+  const requestRemoval = (ids: string[]) => {
+    setError("");
+    setConfirm({ kind: "remove", ids, requestKey: crypto.randomUUID() });
+  };
   const queueCount = data?.deliveries.filter((item) => item.status === "queued").length || 0;
   const reviewedBatch = confirm?.kind === "approve" ? batches.find((item) => item.id === confirm.batchId) : undefined;
   const reviewTargets = data?.prospects.filter((target) => target.batch_id === reviewedBatch?.id) || [];
@@ -144,13 +159,21 @@ function OutboundCampaignWorkflow({ campaign, source, batches, locale, onAction,
     const prospects = importRows.map((row) => ({ ...row, consentStatus: recipientConsentConfirmed && row.consentStatus === "unknown" ? "opted_in" : row.consentStatus }));
     await onAction("/api/admin/acquisition", { method: "POST", body: JSON.stringify({ action: "reviewed_batch", payload: { confirmation: "USE_REVIEWED_TARGET_LIST", sourceId: source.id, campaignId: campaign.id, importKey: importKey.current, fileName: fileName || "Daftar manual", prospects } }) });
     setImportOpen(false); setImportRows([]); setImportText(""); importKey.current = null;
+    setFilter("open"); setQuery(""); setPageSize(20); setSelected([]);
     setNotice("Daftar tersimpan dan diperiksa. Pilih target valid, periksa email, lalu kirim.");
     await refreshAfterSave();
   });
   const confirmAction = async () => {
     if (!confirm) return;
     await mutate(async () => {
-      if (confirm.kind === "approve") {
+      if (confirm.kind === "remove") {
+        const result = await onAction("/api/admin/acquisition/email", {
+          method: "DELETE",
+          body: JSON.stringify({ campaignId: campaign.id, prospectIds: confirm.ids, confirmation: "REMOVE_INVALID_TARGETS" }),
+        }) as { removed: number };
+        setNotice(result.removed ? `${result.removed} target bermasalah dihapus.` : "Tidak ada target yang masih dapat dihapus.");
+        await refreshAfterSave();
+      } else if (confirm.kind === "approve") {
         await onAction("/api/admin/acquisition", { method: "PATCH", body: JSON.stringify({ batchId: confirm.batchId, decision: "approved", note: reviewNote.trim() }) });
         setNotice("Daftar target disetujui. Belum ada email yang dikirim.");
         await refreshAfterSave();
@@ -190,10 +213,34 @@ function OutboundCampaignWorkflow({ campaign, source, batches, locale, onAction,
     <div hidden={!fresh}>
     <section hidden={step !== 'targets'} id="outbound-targets" aria-label="Daftar penerima" className="min-w-0 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-base font-semibold text-slate-900">Siapa yang ingin Anda hubungi?</h3><p className="mt-1 text-xs leading-5 text-slate-500">Impor CSV atau tempel email. Validasi akhir tetap dilakukan sistem.</p></div><button className={primary} disabled={busy || source.status !== "approved" || !source.active || !["approved", "active"].includes(campaign.status)} onClick={() => { setError(""); setImportText(""); setImportRows([]); setFileName(""); setImportApproved(false); setRecipientConsentConfirmed(false); importKey.current = null; setImportOpen(true); }}><Upload size={15} /> Tambah target</button></div>
-      {stagedBatches.map((batch) => <div key={batch.id} className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"><div><p className="text-sm font-semibold text-amber-950">Daftar menunggu persetujuan</p><p className="mt-1 text-xs text-amber-800">{batch.valid_rows} lolos validasi · {batch.invalid_rows} tidak valid · {batch.duplicate_rows} ganda · {batch.suppressed_rows} diblokir</p><p className="mt-1 text-[10px] text-amber-700">{batch.import_key}</p></div><button className={secondary} disabled={busy || !batch.valid_rows} onClick={() => { setError(""); setReviewNote(""); setConfirm({ kind: "approve", batchId: batch.id, ids: [], requestKey: crypto.randomUUID() }); }}>Tinjau & setujui</button></div>)}
-      <div className="mt-5 flex flex-wrap gap-3"><label className="relative min-w-48 flex-1"><Search size={15} className="absolute left-3 top-3 text-slate-400" /><input aria-label="Cari target" type="search" placeholder="Cari nama, email, perusahaan" value={query} onChange={(event) => { setQuery(event.target.value); setPageSize(20); }} className="h-11 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-xs" /></label><div className="w-full sm:w-52"><AdminSelect ariaLabel="Status target" value={filter} onChange={(value) => { setFilter(value); setPageSize(20); }} options={[["all", "Semua target"], ["ready", "Siap dipilih"], ["blocked", "Belum dapat dikirim"]]} /></div></div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs"><span className="text-slate-600">{targets.length} target ditampilkan · <strong className="text-[#0B2C6B]">{selected.length} dipilih</strong></span><div className="flex flex-wrap gap-4"><button type="button" className="min-h-11 font-semibold text-[#0B2C6B] disabled:text-slate-500" disabled={!readyTargets.length || busy || loading} onClick={() => setSelected(readyTargets.slice(0, 50).map((target) => target.id))}>Pilih hingga 50 target siap</button>{selected.length > 0 && <button type="button" className="min-h-11 font-semibold text-slate-600" disabled={busy} onClick={() => setSelected([])}>Batalkan pilihan</button>}</div></div>
-      <div className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">{targets.slice(0, pageSize).map((target) => <label key={target.id} className={`flex items-start gap-3 p-4 ${selected.includes(target.id) ? "bg-blue-50/60" : ""}`}><input type="checkbox" className="mt-1 h-4 w-4 accent-[#0B2C6B]" aria-label={`Pilih ${target.email}`} checked={selected.includes(target.id)} disabled={Boolean(target.blockedReason) || busy || (selected.length >= 50 && !selected.includes(target.id))} onChange={(event) => setSelected((ids) => event.target.checked ? [...ids, target.id] : ids.filter((id) => id !== target.id))} /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-800">{target.name}</span><span className="mt-1 block break-all text-xs text-slate-500">{target.email}{target.company ? ` · ${target.company}` : ""}</span><span className={`mt-2 block text-[11px] ${target.blockedReason ? "text-amber-800" : "text-emerald-700"}`}>{target.deliveryStatus ? deliveryLabels[target.deliveryStatus] || target.deliveryStatus : target.blockedReason || "Siap dipilih"}</span></span>{!target.blockedReason && <CheckCircle2 size={15} className="mt-1 shrink-0 text-emerald-600" />}</label>)}{!targets.length && <div className="p-10 text-center text-sm text-slate-500">{query || filter !== "all" ? "Tidak ada target yang cocok dengan filter." : "Belum ada target. Tambahkan daftar Anda untuk mulai."}</div>}</div>
+      <p className="mt-3 text-xs leading-5 text-slate-600">Target yang masuk antrean tampil di Riwayat pengiriman dan Aktivitas. Daftar Belum dikirim menampilkan target baru untuk ditinjau.</p>
+      {stagedBatches.map((batch) => {
+        const removableRows = invalidTargets.filter((target) => target.batch_id === batch.id);
+        return <div key={batch.id} className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <div>
+            <p className="text-sm font-semibold text-amber-950">{batch.valid_rows ? "Daftar menunggu persetujuan" : "Daftar tanpa target valid"}</p>
+            <p className="mt-1 text-xs text-amber-800">{batch.valid_rows} lolos validasi · {batch.invalid_rows} tidak valid · {batch.duplicate_rows} ganda · {batch.suppressed_rows} diblokir</p>
+          </div>
+          {batch.valid_rows > 0
+            ? <button className={secondary} disabled={busy} onClick={() => { setError(""); setReviewNote(""); setConfirm({ kind: "approve", batchId: batch.id, ids: [], requestKey: crypto.randomUUID() }); }}>Tinjau & setujui</button>
+            : removableRows.length > 0 && <button className={secondary} disabled={busy || loading} onClick={() => requestRemoval(removableRows.map((row) => row.id))}>Hapus {removableRows.length} target bermasalah</button>}
+        </div>;
+      })}
+      <div className="mt-5 flex flex-wrap gap-3">
+        <label className="relative min-w-48 flex-1"><Search size={15} className="absolute left-3 top-3 text-slate-400" /><input aria-label="Cari target" type="search" placeholder="Cari nama, email, perusahaan" value={query} onChange={(event) => { setQuery(event.target.value); setPageSize(20); setSelected([]); }} className="h-11 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-xs" /></label>
+        <div className="w-full sm:w-56"><AdminSelect ariaLabel="Status target" value={filter} onChange={(value) => { setFilter(value); setPageSize(20); setSelected([]); }} options={[
+          ["open", "Belum dikirim"], ["ready", "Siap dipilih"], ["invalid", `Tidak valid atau ganda (${invalidTargets.length})`], ["history", "Riwayat pengiriman"],
+        ]} /></div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <span className="text-slate-600">{targets.length} target sesuai filter{selected.length > 0 && <> · <strong className="text-[#0B2C6B]">{selected.length} dipilih</strong></>}</span>
+        <div className="flex flex-wrap gap-4">
+          {readyTargets.length > 0 && <button type="button" className="min-h-11 font-semibold text-[#0B2C6B] disabled:text-slate-500" disabled={busy || loading} onClick={() => setSelected(readyTargets.slice(0, 50).map((target) => target.id))}>{readyTargets.length > 50 ? "Pilih 50 target siap pertama" : `Pilih semua ${readyTargets.length} target siap`}</button>}
+          {filter === "invalid" && targets.length > 0 && <button type="button" className="min-h-11 font-semibold text-red-700 disabled:text-slate-500" disabled={busy || loading} onClick={() => requestRemoval(targets.map((target) => target.id))}>Hapus {targets.length} target ini</button>}
+          {selected.length > 0 && <button type="button" className="min-h-11 font-semibold text-slate-600" disabled={busy} onClick={() => setSelected([])}>Batalkan pilihan</button>}
+        </div>
+      </div>
+      <div className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">{targets.slice(0, pageSize).map((target) => <label key={target.id} className={`flex items-start gap-3 p-4 ${selected.includes(target.id) ? "bg-blue-50/60" : ""}`}><input type="checkbox" className="mt-1 h-4 w-4 accent-[#0B2C6B]" aria-label={`Pilih ${target.email}`} checked={selected.includes(target.id)} disabled={Boolean(target.blockedReason) || busy || (selected.length >= 50 && !selected.includes(target.id))} onChange={(event) => setSelected((ids) => event.target.checked ? [...ids, target.id] : ids.filter((id) => id !== target.id))} /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-800">{target.name}</span><span className="mt-1 block break-all text-xs text-slate-500">{target.email}{target.company ? ` · ${target.company}` : ""}</span><span className={`mt-2 block text-[11px] ${target.blockedReason ? "text-amber-800" : "text-emerald-700"}`}>{target.deliveryStatus ? deliveryLabels[target.deliveryStatus] || target.deliveryStatus : target.validation_status === "duplicate" ? "Email ganda" : target.validation_status === "invalid" ? "Data tidak valid" : target.blockedReason || "Siap dipilih"}</span></span>{!target.blockedReason && <CheckCircle2 size={15} className="mt-1 shrink-0 text-emerald-600" />}</label>)}{!targets.length && <div className="p-10 text-center text-sm text-slate-500">{query || filter !== "open" ? "Tidak ada target yang cocok dengan filter." : "Tidak ada target baru. Tambahkan daftar untuk melanjutkan."}</div>}</div>
       {targets.length > pageSize && <button className={`${secondary} mt-3 w-full`} onClick={() => setPageSize((value) => value + 20)}>Tampilkan 20 target berikutnya</button>}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><p className="text-xs leading-5 text-slate-600">{selected.length ? `${selected.length} penerima siap Anda tinjau.` : 'Pilih minimal satu penerima untuk melanjutkan.'} Daftar memuat hingga 500 target terbaru.</p><button type="button" className={primary} disabled={!selected.length || busy || loading} onClick={() => goTo("message")}>Lanjut ke email <ArrowRight size={15} aria-hidden="true" /></button></div>
     </section>
@@ -257,7 +304,13 @@ function OutboundCampaignWorkflow({ campaign, source, batches, locale, onAction,
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {!importRows.length ? <><div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5"><label className="text-sm font-semibold text-slate-800">Unggah CSV atau JSON<input aria-label="Unggah daftar target" type="file" accept=".csv,.json" className="mt-3 block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-4 file:py-3 file:font-semibold" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; const sequence = ++uploadSequence.current; if (file.size > 2_000_000) { setError("Ukuran file maksimal 2 MB."); return; } void file.text().then((content) => { if (sequence !== uploadSequence.current) return; const rows = file.name.toLowerCase().endsWith(".json") ? validateImportedProspects(JSON.parse(content)) : prospectsFromCsv(content); setImportRows(rows); setFileName(file.name); setError(""); }).catch((cause) => { if (sequence === uploadSequence.current) setError(cause instanceof Error ? cause.message : "File belum dapat dibaca."); }); }} /></label><a download="template-target-binahub.csv" href="data:text/csv;charset=utf-8,name,email,company,consent_status%0A" className="mt-4 inline-block text-xs font-semibold text-[#0B2C6B]">Unduh template CSV</a></div><label className="mt-5 block text-sm font-semibold text-slate-800">Atau tempel daftar email<textarea aria-label="Daftar email manual" className="mt-2 min-h-40 w-full rounded-xl border border-slate-200 p-3 text-sm font-normal" placeholder={"nama@example.com\nhr@example.com"} value={importText} onChange={(event) => setImportText(event.target.value)} /><span className="mt-2 block text-xs font-normal leading-5 text-slate-500">Satu email per baris. Untuk nama dan perusahaan yang personal, gunakan CSV. Izin penerima tidak diasumsikan otomatis.</span></label><button className={`${primary} mt-5`} disabled={!importText.trim()} onClick={previewImport}>Periksa daftar <ArrowRight size={15} /></button></> : <><h3 className="font-semibold text-slate-900">Periksa {importRows.length} target sebelum disimpan</h3><p className="mt-2 text-xs leading-5 text-slate-500">Pemeriksaan ini bersifat awal. Sistem akan memeriksa ulang email ganda, data tidak valid, dan daftar jangan dihubungi.</p><div className="mt-4 max-h-80 overflow-auto rounded-xl border border-slate-200"><table className="w-full text-left text-xs"><thead className="sticky top-0 bg-slate-50 text-slate-500"><tr><th className="p-3">Nama & email</th><th className="p-3">Perusahaan</th><th className="p-3">Pemeriksaan awal</th></tr></thead><tbody>{importRows.map((row, index) => <tr key={`${row.email}-${index}`} className="border-t border-slate-100"><td className="break-all p-3"><strong className="block font-medium">{row.name}</strong>{row.email}</td><td className="p-3">{row.company || "—"}</td><td className="p-3">{importRowIssue(row, importRows.slice(0, index)) || "Siap diperiksa sistem"}</td></tr>)}</tbody></table></div>{source.lawful_basis === "consent" && <label className="mt-4 flex items-start gap-3 rounded-xl bg-blue-50 p-3 text-xs leading-5 text-slate-700"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#0B2C6B]" checked={recipientConsentConfirmed} onChange={(event) => setRecipientConsentConfirmed(event.target.checked)} /> Penerima yang status izinnya belum tercatat dalam daftar ini sudah menyetujui kontak lewat email. Centang hanya jika izin tersebut benar-benar ada. Penerima yang menolak tetap tidak dihubungi.</label>}<label className="mt-4 flex items-start gap-3 text-xs leading-5 text-slate-600"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#0B2C6B]" checked={importApproved} onChange={(event) => setImportApproved(event.target.checked)} /> Saya telah memeriksa daftar ini dan berwenang menggunakannya untuk menghubungi target sesuai sumber data kampanye. Sistem tetap menyaring data yang tidak boleh dihubungi.</label><div className="mt-5 flex flex-wrap justify-between gap-3"><button className={secondary} disabled={busy} onClick={() => { setImportRows([]); setError(""); }}>Ubah daftar</button><button className={primary} disabled={busy || !importApproved} onClick={() => void importTargets().catch(() => {})}>{busy ? <RefreshCw size={15} className="animate-spin" /> : <ShieldCheck size={15} />}{busy ? "Menyimpan…" : "Tambahkan target"}</button></div><p className="mt-3 text-xs text-slate-500">Menyimpan daftar tidak mengirim email.</p></>}
     </AdminModal>}
-    {confirm?.kind === "approve" ? <AdminModal title="Setujui daftar target" maxWidth="max-w-2xl" onClose={() => { if (!busy) setConfirm(null); }}>
+    {confirm?.kind === "remove" ? <ConfirmDialog errorText={error} onClose={() => { if (!busy) setConfirm(null); }} action={{
+      title: `Hapus ${confirm.ids.length} target bermasalah?`,
+      description: "Data yang tidak valid atau ganda akan dihapus dari kampanye ini. Riwayat pengiriman dan daftar jangan dihubungi tetap tersimpan.",
+      confirmLabel: "Hapus target",
+      details: [campaign.name],
+      onConfirm: confirmAction,
+    }} /> : confirm?.kind === "approve" ? <AdminModal title="Setujui daftar target" maxWidth="max-w-2xl" onClose={() => { if (!busy) setConfirm(null); }}>
       <p className="text-sm leading-6 text-slate-600">Periksa daftar target dan asal datanya. Hanya data valid yang boleh digunakan; persetujuan ini belum mengirim email.</p><div className="mt-4 max-h-52 divide-y divide-slate-100 overflow-auto rounded-xl border border-slate-200">{reviewTargets.map((target) => <p key={target.id} className="break-all p-3 text-xs text-slate-600">{target.email} · {target.validation_status === "valid" ? "Lolos validasi data" : "Tidak dapat digunakan"}</p>)}</div>{!reviewComplete && <p role="alert" className="mt-3 text-xs text-amber-800">Hanya {reviewTargets.length} dari {reviewExpected} target tampil. Daftar belum dapat disetujui dari sampel ini; perbarui data atau minta tim teknis membuka seluruh daftar.</p>}<label className="mt-4 block text-xs font-semibold text-slate-700">Catatan pemeriksaan<textarea className="mt-2 min-h-24 w-full rounded-xl border border-slate-200 p-3 text-sm font-normal" value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} placeholder="Jelaskan hasil pemeriksaan sumber dan izin penggunaan data." /></label>{error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}<button className={`${primary} mt-4`} disabled={busy || !reviewComplete || reviewNote.trim().length < 5} onClick={() => void confirmAction().then(() => setConfirm(null)).catch(() => {})}>{busy ? "Menyimpan…" : "Setujui daftar"}</button>
     </AdminModal> : confirm && <ConfirmDialog errorText={error} onClose={() => { if (!busy) setConfirm(null); }} action={{ title: confirm.kind === "test" ? "Kirim email uji?" : `Kirim email ke ${confirm.ids.length} target?`, description: confirm.kind === "test" ? "Satu email uji akan dikirim ke akun admin Anda, bukan ke daftar target. Kampanye yang dijeda akan diaktifkan kembali tanpa mengirim antrean lama." : "Email pertama akan dikirim ke penerima nyata menggunakan template yang telah disetujui. Pastikan daftar dan isi email sudah benar. Konfirmasi ini juga mengaktifkan kampanye yang dijeda; antrean lama tidak dikirim ulang.", confirmLabel: confirm.kind === "test" ? "Kirim uji" : "Konfirmasi pengiriman", details: [campaign.name, ...(confirm.kind === "test" ? [data?.myEmail || ""] : selectedTargets.filter((target) => confirm.ids.includes(target.id)).map((target) => target.email))], onConfirm: confirmAction }} />}
   </div>;

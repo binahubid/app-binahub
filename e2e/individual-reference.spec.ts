@@ -126,13 +126,13 @@ test('individual reference: context to answers, review, private result and priva
   await expect(page.getByRole('heading', { name: 'Jawaban Anda sudah diterima.' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Jawaban Anda sudah diterima.' })).toBeFocused();
   expect(submissions).toBe(1); expect(attempt.responses.SR1).toBe(5); expect(Object.keys(attempt.responses)).toHaveLength(18);
-  await expect(page.getByRole('heading', { name: 'Hasil Self Diagnostic individu' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Laporan Diagnosis Individu' })).toHaveCount(0);
   await capture('receipt');
   await page.goto(`/insight/individual/result?attempt=${attempt.id}#access=${'a'.repeat(64)}`);
   const open = page.getByRole('button', { name: 'Lihat hasil saya', exact: true });
   await expect(open).toBeEnabled(); expect(page.url()).not.toContain('#access'); expect(exchanges).toBe(0);
   await capture('access'); await open.dblclick();
-  await expect(page.getByRole('heading', { name: 'Hasil Self Diagnostic individu' })).toBeVisible(); expect(exchanges).toBe(1);
+  await expect(page.getByRole('heading', { name: 'Laporan Diagnosis Individu' })).toBeVisible(); expect(exchanges).toBe(1);
   await expect(page.getByRole('figure')).toBeVisible();
   for (const width of [320, 390, 768, 1280, 1440, 1600]) { await page.setViewportSize({ width, height: 1000 }); await fits(page); }
   await page.setViewportSize(device === 'desktop' ? { width: 1440, height: 1000 } : { width: 390, height: 844 });

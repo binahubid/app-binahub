@@ -8,7 +8,7 @@ export type PEDefinition={policyId:string;consentVersion:string;privacyVersion:s
   selfReportScale:{value:number|'NA';label:string}[]};
 export type PEAttempt={id:string;status:'draft'|'submitted';revision:number;responses:Record<string,PEAnswer>;
   context:PEContext;retentionUntil:string;submittedAt:string|null};
-export type PEPractice={focus:string;context:string;successIndicator:string;followUp:string};
+export type PEPractice={focus:string;context:string;successIndicator:string;followUp:string;followUpDate?:string};
 export type PEReviewAccess={shared:boolean;evaluationConsent:boolean;exportConsent?:boolean;clarity:number|null;usefulness:number|null};
 export type PEHistory={id:string;status:'draft'|'submitted';createdAt:string;retentionUntil:string;answeredCount:number};
 export type PEReport={goal:string;methodology:string;priorityExplanation:string;notice:string;
@@ -17,8 +17,8 @@ export type PEReport={goal:string;methodology:string;priorityExplanation:string;
   summary?:{role:string;goal:string;expectedCount:number;answeredCount:number;naCount:number;areasWithBothMethods:number;focusNames:string[];description:string};
   privacy?:{purpose:string;access:string;retentionUntil:string;contact:string;process:string};
   solutions?:{status:string;items:{code?:string;title:string;description:string;url:string;reason:string}[]};
-  areas:{code:string;name:string;definition:string;relevance:string;interpretation?:string;selfReport:{score:number|null;validCount:number;naCount:number;status:string};
-    sjt:{score:number|null;validCount:number;status:string};practice:PEPractice|null}[];
+  areas:{code:string;name:string;definition:string;relevance:string;interpretation?:string;selfReport:{score:number|null;validCount:number;naCount:number;status:string;expectedCount?:number;missingCount?:number};
+    sjt:{score:number|null;validCount:number;status:string;expectedCount?:number;missingCount?:number};practice:PEPractice|null}[];
   priorities:{code:string;name:string;reason:string;practice:PEPractice|null}[]};
 export class PERequestError extends Error {constructor(message:string,public readonly code:string,public readonly status:number){super(message);}}
 export async function peRequest<T>(token:string,path:string,method='GET',body?:unknown):Promise<T> {

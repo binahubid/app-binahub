@@ -10,6 +10,9 @@
   caret-color: var(--diagnosis-ink);
 }
 .editorial{background:radial-gradient(ellipse at 85% 15%,#e2edfba6,transparent 44%),radial-gradient(ellipse at 20% 30%,#f7ecd175,transparent 45%),#fff}
+.reportShell { background: #f5f7fa; }
+.reportShell .ambient { display: none; }
+.reportShell .headerInner { max-width: 1200px; }
 .editorial .ambient{display:none}
 .editorial .header{background:#ffffffb8}
 .editorial .headerInner{max-width:1144px}

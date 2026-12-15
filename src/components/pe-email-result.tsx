@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { ArrowRight, ChartNoAxesCombined, ListChecks, Loader2, LockKeyhole, MailCheck } from 'lucide-react';
 import { guestRequest } from '@/lib/pe-guest';
 import { PERequestError, type PEReport, type PEReviewAccess } from '@/lib/individual-assessment';
-import { PEResult } from './pe-report';
+import { PEIndividualReport } from './pe-individual-report';
 import { PEReviewAccessPanel } from './pe-review-access';
 import { PEConsultationRequest } from './pe-consultation-request';
 import { DiagnosisShell } from './diagnosis-shell';
@@ -80,13 +80,13 @@ function PEEmailResultBody({ id }: { id: string }) {
       openedByUser.current = true; setResult(value);
     });
   }
-  return <DiagnosisShell organization>
-    <div className={hasResult ? styles.layout : styles.accessLayout}>
+  return <DiagnosisShell organization report={hasResult}>
+    <div className={hasResult ? undefined : styles.accessLayout}>
       {deleted ? <section className={styles.receipt}><h1>Pengisian sudah dihapus.</h1><p>Jawaban, hasil, dan akses terkait pengisian ini telah dihapus dari sistem aktif.</p><Link href="/diagnose" className={`${shared.primaryButton} mt-6`}>Pilihan diagnosis<ArrowRight size={16} aria-hidden="true" /></Link></section>
-        : result ? <div ref={resultContainer} tabIndex={-1} aria-label="Hasil Self Diagnostic Anda"><PEResult report={result.report} retentionUntil={result.retentionUntil} headingLevel={1} presentation="reference" />
-          <PEConsultationRequest key={id} id={id} bookingUrl={result.bookingUrl} shared={result.access.shared} className={styles.resultExtras}/>
-          <PEReviewAccessPanel id={id} access={result.access} token={async () => ''} className={styles.privacyExtras} onChange={access => setResult({ ...result, access })} update={body => guestRequest(`/${id}/result`, 'PATCH', body)}
-            onErase={async () => { await guestRequest(`/${id}/result`, 'DELETE'); setResult(null); setDeleted(true); }} /></div>
+        : result ? <div ref={resultContainer} tabIndex={-1} aria-label="Hasil Self Diagnostic Anda"><PEIndividualReport report={result.report} retentionUntil={result.retentionUntil}
+          consultation={<PEConsultationRequest key={id} id={id} bookingUrl={result.bookingUrl} shared={result.access.shared} headingLevel={3} className=""/>}
+          privacy={<PEReviewAccessPanel id={id} access={result.access} token={async () => ''} onChange={access => setResult({ ...result, access })} update={body => guestRequest(`/${id}/result`, 'PATCH', body)}
+            onErase={async () => { await guestRequest(`/${id}/result`, 'DELETE'); setResult(null); setDeleted(true); }} />} /></div>
         : <div className={styles.accessGrid}><div className={styles.accessStory}>
           <span className={`${shared.iconTile} ${shared.iconGold}`}><ChartNoAxesCombined size={26} aria-hidden="true" /></span>
           <h1>Lihat hasil Self Diagnostic Anda.</h1><p>Kenali profil pengembangan diri dan langkah praktis yang dapat Anda mulai.</p>

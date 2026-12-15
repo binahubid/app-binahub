@@ -13,7 +13,7 @@ test('private result consultation: loading, no duplicate click, success and mobi
     return route.fulfill({json:{success:true,report,retentionUntil:'2027-04-18T00:00:00Z',access:{shared:true,evaluationConsent:false,clarity:null,usefulness:null}}});
   });
   await page.goto(`/insight/individual/result?attempt=${id}`);
-  await expect(page.getByRole('heading',{name:'Hasil asesmen individu',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Laporan Diagnosis Individu',exact:true})).toBeVisible();
   const button=page.getByRole('button',{name:'Minta konsultasi',exact:true});await button.click();
   await expect(page.getByRole('button',{name:'Mengirim permintaan…'})).toBeDisabled();
   await expect.poll(()=>requests).toBe(1);await page.getByRole('button',{name:'Mengirim permintaan…'}).evaluate(element=>(element as HTMLButtonElement).click());expect(requests).toBe(1);

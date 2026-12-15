@@ -74,7 +74,7 @@ test('email result consumes token only on click, clears URL fragment and recover
   const open=page.getByRole('button',{name:'Lihat hasil saya',exact:true});await expect(open).toBeEnabled();
   expect(exchangeCalls).toBe(0);expect(page.url()).not.toContain(token);
   await open.click();await expect(page.getByRole('alert')).toBeVisible();await expect(open).toBeEnabled();await open.click();
-  await expect(page.getByRole('heading',{name:'Hasil asesmen individu'})).toBeVisible();expect(exchangeCalls).toBe(1);
+  await expect(page.getByRole('heading',{name:'Laporan Diagnosis Individu'})).toBeVisible();expect(exchangeCalls).toBe(1);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:`test-results/pe-email-result-${info.project.name}.png`,fullPage:true});
 });

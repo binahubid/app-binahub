@@ -11,7 +11,6 @@ vi.mock("framer-motion", () => ({
   AnimatePresence: ({ children }: { children: ReactNode }) => <>{children}</>,
   motion: { div: ({ children }: { children: ReactNode }) => <div>{children}</div> },
 }));
-vi.mock("./_steps/instruction-step", () => ({ InstructionStep: () => <h2>Instruksi diagnosis</h2> }));
 vi.mock("./_steps/questions-step", async () => {
   const { QUESTIONS } = await import("./questions");
   return { QuestionsStep: ({ step, onAnswer }: { step: number; onAnswer: (id: number, value: number) => void }) =>
@@ -23,10 +22,6 @@ vi.mock("./_steps/open-questions-step", () => ({
   OpenQuestionsStep: ({ onNext }: { onNext: React.FormEventHandler<HTMLFormElement> }) =>
     <form onSubmit={onNext}><button type="submit">Selesai konteks</button></form>,
 }));
-vi.mock("./_steps/lead-capture-step", () => ({
-  LeadCaptureStep: ({ onNext }: { onNext: React.FormEventHandler<HTMLFormElement> }) =>
-    <form onSubmit={onNext}><h2>Profil Organisasi</h2><button type="submit">Selesai profil</button></form>,
-}));
 vi.mock("./_steps/contact-step", () => ({ ContactStep: () => <h2>Konfirmasi Kontak</h2> }));
 
 afterEach(() => {
@@ -35,7 +30,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-it("starts the email blast questionnaire at area 1, requests the organization and contact last, and tracks counts only", async () => {
+it("begins an email blast diagnosis with instructions and general context, then collects identity at the end", async () => {
   search.set("flow", "email-blast");
   search.set("bh_journey", journeyId);
   window.history.replaceState(null, "", "/insight?" + search);
@@ -45,16 +40,39 @@ it("starts the email blast questionnaire at area 1, requests the organization an
   vi.stubGlobal("fetch", send);
   render(<InsightPage />);
 
-  expect(await screen.findByRole("button", { name: "Jawab indikator area 1" })).toBeVisible();
-  expect(screen.queryByRole("heading", { name: "Profil Organisasi" })).toBeNull();
-  expect(screen.queryByRole("heading", { name: "Instruksi diagnosis" })).toBeNull();
+  expect(await screen.findByRole("heading", { name: "Cara mengisi" })).toBeVisible();
+  expect(screen.getByText(/jawab 49 pernyataan dalam tujuh area/i)).toBeVisible();
+  const industry = screen.getByRole("textbox", { name: "Industri" });
+  const employees = screen.getByRole("combobox", { name: "Rentang jumlah karyawan" });
+  const location = screen.getByRole("textbox", { name: "Kota atau provinsi tempat tim bekerja" });
+  const start = screen.getByRole("button", { name: "Mulai diagnosis" });
+  fireEvent.click(start);
+  expect(industry).toBeVisible();
+  expect(screen.queryByRole("textbox", { name: /nama lengkap|nama perusahaan|jabatan/i })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Konfirmasi Kontak" })).toBeNull();
+
+  fireEvent.change(industry, { target: { value: "Manufaktur" } });
+  fireEvent.change(employees, { target: { value: "100 - 499" } });
+  fireEvent.change(location, { target: { value: "Bandung" } });
+  fireEvent.click(start);
+  expect(screen.getByRole("button", { name: "Jawab indikator area 1" })).toBeVisible();
+
+  fireEvent.click(screen.getByRole("button", { name: /^kembali$/i }));
+  expect(screen.getByRole("textbox", { name: "Industri" })).toHaveValue("Manufaktur");
+  expect(screen.getByRole("combobox", { name: "Rentang jumlah karyawan" })).toHaveValue("100 - 499");
+  expect(screen.getByRole("textbox", { name: "Kota atau provinsi tempat tim bekerja" })).toHaveValue("Bandung");
+  fireEvent.click(screen.getByRole("button", { name: "Mulai diagnosis" }));
   for (let area = 1; area <= 7; area++) {
     fireEvent.click(screen.getByRole("button", { name: `Jawab indikator area ${area}` }));
     fireEvent.click(screen.getByRole("button", { name: area === 7 ? /lanjut ke penutup/i : /halaman berikutnya/i }));
   }
   fireEvent.click(screen.getByRole("button", { name: "Selesai konteks" }));
   expect(screen.getByRole("heading", { name: "Profil Organisasi" })).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Selesai profil" }));
+  expect(screen.queryByRole("textbox", { name: "Industri" })).toBeNull();
+  fireEvent.change(screen.getByRole("textbox", { name: "Nama lengkap" }), { target: { value: "Nama Penguji" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Jabatan" }), { target: { value: "Kepala SDM" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Nama perusahaan" }), { target: { value: "Perusahaan Contoh" } });
+  fireEvent.click(screen.getByRole("button", { name: "Lanjut ke Kontak" }));
   expect(screen.getByRole("heading", { name: "Konfirmasi Kontak" })).toBeVisible();
 
   const progress = () => send.mock.calls

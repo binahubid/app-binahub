@@ -22,8 +22,7 @@ import { readAssessmentAttribution, readAssessmentJourneyId, storeAssessmentJour
 import { submitAssessment } from "@/lib/assessment-submit";
 import { ensureReferralCapture } from "@/lib/referral-client";
 
-const QUESTIONNAIRE_STEPS = [2, 3, 4, 5, 6, 7, 8, 9, 0, 10, 11];
-const STANDARD_STEPS = [1, ...QUESTIONNAIRE_STEPS];
+const ASSESSMENT_STEPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 10, 11];
 const SPEED_LINES = [
   { width: 46, duration: 0.48 },
   { width: 72, duration: 0.66 },
@@ -31,7 +30,7 @@ const SPEED_LINES = [
 ];
 const STEP_CONTEXT = [
   { eyebrow: "Profil Organisasi", title: "Personalisasi laporan diagnostik" },
-  { eyebrow: "Instruksi", title: "Kalibrasi cara menjawab" },
+  { eyebrow: "Persiapan", title: "Petunjuk dan informasi umum" },
   ...DIMENSIONS.map((dimension) => ({
     eyebrow: `Area ${dimension}`,
     title: `Menganalisis ${dimension}`,
@@ -42,7 +41,7 @@ const STEP_CONTEXT = [
 
 const STEP_CONTEXT_EN = [
   { eyebrow: "Organization Profile", title: "Personalize the diagnostic report" },
-  { eyebrow: "Instructions", title: "Calibrate how to answer" },
+  { eyebrow: "Getting Started", title: "Instructions and general information" },
   ...DIMENSIONS.map((dimension) => ({
     eyebrow: `${dimension} Area`,
     title: `Analyzing ${dimension}`,
@@ -60,10 +59,9 @@ function InsightQuestionnaire() {
   const router = useRouter();
   const search = useSearchParams();
   const fromEmail = search.get("flow") === "email-blast";
-  const steps = fromEmail ? QUESTIONNAIRE_STEPS : STANDARD_STEPS;
-  const totalSteps = steps.length - 1;
+  const totalSteps = ASSESSMENT_STEPS.length - 1;
   const [position, setPosition] = useState(0);
-  const step = steps[position] ?? 11;
+  const step = ASSESSMENT_STEPS[position] ?? 11;
   const [formData, setFormData] = useState<FormData>({
     email: "", company: "", employees: "", name: "", department: "",
     role: "", whatsapp: "", challenge: "", target: "", industry: "", location: "",
@@ -80,7 +78,7 @@ function InsightQuestionnaire() {
   const journeyStartRecordedRef = useRef(false);
   const latestProgress = useRef("");
   const answered = Object.keys(answers).length;
-  const hasProgress = position > 0 || answered > 0;
+  const hasProgress = position > 0 || answered > 0 || Boolean(formData.industry || formData.employees || formData.location);
   const progressStage = step >= 2 && step <= 8 ? "questions"
     : step === 9 ? "context" : step === 0 ? "organization" : step === 10 ? "contact" : null;
 
@@ -379,13 +377,9 @@ function InsightQuestionnaire() {
 
       {/* Main content */}
       <main className="mt-16 flex w-full flex-1 flex-col items-center justify-center pb-24">
-        {fromEmail && position === 0 && <p className="mt-5 px-6 text-center text-sm text-[#0B2C6B]/80">
-          {locale === "en" ? "Answer based on how your team works today. You’ll enter your organization and contact details at the end."
-            : "Jawab sesuai kondisi tim saat ini. Data perusahaan dan kontak akan diisi di akhir."}
-        </p>}
         <AnimatePresence mode="wait">
           {step === 0  && !isSubmitting && <LeadCaptureStep formData={formData} onChange={handleFormChange} onNext={handleSubmitLead} onPrev={prevStep} />}
-          {step === 1  && !isSubmitting && <InstructionStep onNext={nextStep} onPrev={prevStep} />}
+          {step === 1  && !isSubmitting && <InstructionStep formData={formData} onChange={handleFormChange} onNext={handleSubmitLead} onPrev={prevStep} />}
           {step >= 2 && step <= 8 && !isSubmitting && <QuestionsStep key={step} step={step} answers={answers} onAnswer={handleAnswer} />}
           {step === 9  && <OpenQuestionsStep formData={formData} onChange={handleFormChange} onNext={handleSubmitLead} onPrev={prevStep} isSubmitting={isSubmitting} />}
           {step === 10 && <ContactStep formData={formData} onChange={handleFormChange} onSubmit={handleSubmitFinal} onPrev={prevStep} isSubmitting={isSubmitting} onReferralConsent={setReferralConsentCode} />}

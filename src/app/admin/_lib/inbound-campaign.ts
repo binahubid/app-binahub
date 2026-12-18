@@ -1,6 +1,10 @@
 import { SITE_URL } from '@/lib/site';
 export const INBOUND_CHANNELS = [
   { id: 'social', label: 'Media sosial', channel: 'organic', source: 'social', medium: 'social' },
+  { id: 'instagram', label: 'Instagram', channel: 'organic', source: 'instagram', medium: 'social' },
+  { id: 'facebook', label: 'Facebook', channel: 'organic', source: 'facebook', medium: 'social' },
+  { id: 'tiktok', label: 'TikTok', channel: 'organic', source: 'tiktok', medium: 'social' },
+  { id: 'whatsapp', label: 'WhatsApp', channel: 'referral', source: 'whatsapp', medium: 'referral' },
   { id: 'email', label: 'Email', channel: 'email', source: 'newsletter', medium: 'email' },
   { id: 'google', label: 'Google Ads', channel: 'google_ads', source: 'google', medium: 'cpc' },
   { id: 'meta', label: 'Meta Ads', channel: 'meta_ads', source: 'meta', medium: 'paid_social' },
@@ -10,6 +14,11 @@ export const INBOUND_CHANNELS = [
 export const INBOUND_DESTINATIONS = [
   { path: '/rekomendasi-program', label: 'Rekomendasi program organisasi', url: 'https://binahub.id/rekomendasi-program' },
   { path: '/insight', label: 'Diagnosis tim / organisasi', url: SITE_URL + '/insight' },
+  { path: '/insight/individual', label: 'Diagnosis individu', url: SITE_URL + '/insight/individual' },
+  { path: '/contact', label: 'Inquiry / hubungi BinaHub', url: 'https://binahub.id/contact' },
+  { path: '/pricing', label: 'Katalog program', url: 'https://binahub.id/pricing' },
+  { path: '/ecosystem', label: 'Ekosistem solusi', url: 'https://binahub.id/ecosystem' },
+  { path: '/', label: 'Beranda BinaHub', url: 'https://binahub.id/' },
 ] as const;
 export type InboundCampaign = { id: string; source_id: string; campaign_code: string; name: string; status: string;
   channel: string; owner: string; utm_config: Record<string, unknown>; target_definition: Record<string, unknown> };

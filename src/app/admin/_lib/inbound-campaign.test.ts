@@ -3,9 +3,17 @@ import { inboundCampaignLink, type InboundCampaign } from './inbound-campaign';
 const fixture: InboundCampaign = { id: 'id', source_id: 'source', campaign_code: 'INBOUND-TEST', name: 'Kampanye', channel: 'organic', owner: 'admin@company.invalid',
   status: 'approved', utm_config: { source: 'social', medium: 'social', campaign: 'inbound-test' }, target_definition: { landingPath: '/rekomendasi-program' } };
 describe('inbound campaign URL', () => {
-  it('uses the tracked recommendation landing page, not the untracked direct form', () => {
+  it('uses the public recommendation landing page', () => {
     const link = new URL(inboundCampaignLink(fixture)!); expect(link.origin + link.pathname).toBe('https://binahub.id/rekomendasi-program');
     expect(Object.fromEntries(link.searchParams)).toEqual({ utm_source: 'social', utm_medium: 'social', utm_campaign: 'inbound-test' });
+  });
+  it.each([
+    ['/', 'https://binahub.id/'], ['/pricing', 'https://binahub.id/pricing'], ['/ecosystem', 'https://binahub.id/ecosystem'],
+    ['/contact', 'https://binahub.id/contact'], ['/insight/individual', 'https://app.binahub.id/insight/individual'],
+  ])('generates a tracked link for %s', (landingPath, destination) => {
+    const link = new URL(inboundCampaignLink({ ...fixture, target_definition: { landingPath } })!);
+    expect(link.origin + link.pathname).toBe(destination);
+    expect(link.searchParams.get('utm_campaign')).toBe('inbound-test');
   });
   it.each(['https://evil.invalid', '//evil.invalid', '/admin', '/discovery', '/catalog', undefined])('never builds unknown or legacy destination %s', landingPath => {
     expect(inboundCampaignLink({ ...fixture, target_definition: { landingPath } })).toBeNull();

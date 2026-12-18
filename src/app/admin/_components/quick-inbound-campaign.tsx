@@ -41,7 +41,7 @@ export function QuickInboundCampaign({ sources, onAction, onCreated, onClose, on
         } else {
           const selected = INBOUND_CHANNELS.find(item => item.id === channel)!;
           const saved = await onAction('/api/admin/acquisition', { method: 'POST', body: JSON.stringify({ action: 'campaign', payload: {
-            sourceId, campaignCode: code.current, name: name.trim(), objective: path === '/insight' ? 'assessment' : 'lead_generation',
+            sourceId, campaignCode: code.current, name: name.trim(), objective: path.startsWith('/insight') ? 'assessment' : 'lead_generation',
             channel: selected.channel, status: 'approved', owner: owner.trim(), currency: 'IDR', humanApproved: true,
             approvalNote: 'Admin menyetujui pembuatan kampanye inbound melalui alur terpandu. Tidak ada email atau iklan dikirim.',
             utmConfig: { source: selected.source, medium: selected.medium, campaign: code.current.toLowerCase() }, targetDefinition: { landingPath: path },
@@ -58,7 +58,7 @@ export function QuickInboundCampaign({ sources, onAction, onCreated, onClose, on
   const field = 'mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-normal sm:text-sm';
   return <AdminModal title="Buat kampanye inbound" maxWidth="max-w-xl" onClose={close}>
     {!available.length ? <div className="space-y-4"><p className="text-sm leading-6 text-slate-600">Sumber inbound perlu disetujui terlebih dahulu. Pengaturan ini dilakukan sekali; setelah itu admin cukup memilih sumber yang tersedia.</p><button type="button" onClick={() => { onClose(); onSetup(); }} className="min-h-11 rounded-xl bg-[#0B2C6B] px-4 text-sm font-semibold text-white">Siapkan sumber inbound</button></div> : <form className="space-y-5" onSubmit={event => { event.preventDefault(); void save(); }}>
-      <p className="text-sm leading-6 text-slate-600">Buat tautan dengan pelacakan otomatis untuk dibagikan melalui kanal pilihan Anda. Form ini tidak mengirim email atau memasang iklan.</p>
+      <p className="text-sm leading-6 text-slate-600">Buat tautan dengan pelacakan otomatis untuk dibagikan melalui kanal pilihan Anda. Pilih halaman yang ingin dibuka pengunjung saat mengklik tautan.</p>
       <fieldset disabled={busy || saved} className="space-y-4">
         <label className="block text-sm font-semibold">Nama kampanye<input required minLength={3} maxLength={200} className={field} value={name} onChange={e => setName(e.target.value)} placeholder="Contoh: Pengembangan manajer · November" /></label>
         <label className="block text-sm font-semibold">Dibagikan melalui<select className={field} value={channel} onChange={e => setChannel(e.target.value)}>{INBOUND_CHANNELS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>

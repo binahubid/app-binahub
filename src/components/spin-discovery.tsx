@@ -5,6 +5,7 @@ import { ArrowLeft,ArrowRight,Check,ChevronDown,FileText,LoaderCircle,Mail,Messa
 import { DiagnosisShell } from './diagnosis-shell';
 import styles from './diagnosis.module.css';
 import { SPIN_NOTICE_VERSION,SPIN_PRIVACY_NOTICE,spinArray,spinConflicts,spinErrors,spinOptions,spinLabel,spinSanitize,spinStage,spinSummary,spinVisible,type SpinAnswers,type SpinDefinition,type SpinField } from '@/lib/spin-form';
+import { readAssessmentAttribution, readAssessmentJourneyId } from "@/lib/attribution";
 import { spinNewKey,spinRequest,SpinRequestError,type SpinAttempt,type SpinConfirmation,type SpinDraftResponse,type SpinTurnstileConfig } from '@/lib/spin-client';
 import {spinSummaryPoints} from '@/lib/spin-summary-points';
 import { ReferralField } from '@/components/referral-field';
@@ -127,7 +128,9 @@ export function SpinDiscovery(){
  try {
   const proof=turnstile?{turnstileToken}:{challengeAnswer:Number(challengeAnswer)};
   const capturedReferralCode = await ensureReferralCapture();
-  await save(latest.current,confirmation.current,{referralConsentCode:capturedReferralCode ?? referralConsentCode,idempotencyKey:submitKey.current,contact,processingConsent:true,marketingConsent:marketing,noticeVersion:SPIN_NOTICE_VERSION,conflictsAcknowledged:ack,...proof,website});
+  const journeyId = readAssessmentJourneyId(window.location.search);
+  const attribution = readAssessmentAttribution(window.location.search, window.location.href, document.referrer);
+  await save(latest.current,confirmation.current,{journeyId,attribution,referralConsentCode:capturedReferralCode ?? referralConsentCode,idempotencyKey:submitKey.current,contact,processingConsent:true,marketingConsent:marketing,noticeVersion:SPIN_NOTICE_VERSION,conflictsAcknowledged:ack,...proof,website});
  } catch(e) {
   if(turnstile){setTurnstileToken('');setVerificationRevision(value=>value+1);}
   if(e instanceof SpinRequestError&&e.code==='SPIN_TURNSTILE_REQUIRED'&&session.current){

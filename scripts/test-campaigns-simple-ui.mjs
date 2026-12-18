@@ -33,7 +33,8 @@ try {
     assert(await confirm.getByText('nadia@example.com', { exact: true }).isVisible()); await confirm.getByRole('button', { name: 'Konfirmasi pengiriman', exact: true }).click();
     await page.getByRole('heading', { name: 'Status pengiriman', exact: true }).waitFor();
     assert.equal(await page.evaluate(() => window.campaignActions.filter(a => a.body?.action === 'send').length), 1); checks++;
-    await page.getByRole('button', { name: 'Buat kampanye', exact: true }).click(); await page.getByRole('textbox', { name: 'Nama kampanye', exact: true }).fill('Kampanye baru sintetis');
+    await page.getByRole('button', { name: 'Buat kampanye', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Nama kampanye', exact: true }).fill('Kampanye baru sintetis');
     await page.getByRole('button', { name: 'Gunakan asal daftar baru', exact: true }).click(); await page.getByRole('textbox', { name: 'Nama daftar', exact: true }).waitFor();
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await page.screenshot({ path: `tmp/campaign-source-${viewport.width}.png`, fullPage: true }); checks++;
     await page.getByRole('textbox', { name: 'Nama daftar', exact: true }).fill('Kontak acara sintetis');
@@ -48,12 +49,16 @@ try {
     await page.goto(origin + '/?outbound&inbound'); await page.getByRole('heading', { name: 'Kampanye inbound', exact: true }).waitFor();
     assert(await page.getByRole('button', { name: 'Salin tautan', exact: true }).isVisible());
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await page.screenshot({ path: `tmp/campaign-inbound-${viewport.width}.png`, fullPage: true }); checks++;
-    await page.getByRole('button', { name: 'Buat kampanye', exact: true }).click(); await page.getByRole('textbox', { name: 'Nama kampanye', exact: true }).fill('Kampanye inbound sintetis');
+    await page.getByRole('button', { name: 'Buat kampanye', exact: true }).click();
+    for (const destination of ['/insight/individual', '/contact', '/pricing', '/ecosystem', '/']) {
+      assert.equal(await page.getByLabel('Halaman tujuan').locator('option[value="' + destination + '"]').count(), 1);
+    }
+    await page.getByRole('textbox', { name: 'Nama kampanye', exact: true }).fill('Kampanye inbound sintetis');
     await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Buat tautan kampanye', exact: true }).click(); await page.getByRole('dialog').waitFor({ state: 'hidden' });
     await page.getByRole('heading', { name: 'Kampanye inbound sintetis', exact: true }).waitFor();
     const url = await page.getByRole('textbox', { name: 'Tautan Kampanye inbound sintetis', exact: true }).inputValue(); assert(url.startsWith('https://binahub.id/rekomendasi-program?utm_source=social&')); checks++;
-    await page.getByRole('button', { name: 'Respons masuk', exact: true }).click(); await page.getByRole('heading', { name: 'Respons yang masuk dari kampanye', exact: true }).waitFor();
-    assert(await page.getByText(/bukan total sepanjang waktu dan bukan jumlah orang unik/).isVisible());
+    await page.getByRole('button', { name: 'Respons masuk', exact: true }).click(); await page.getByRole('heading', { name: 'Respons inbound', exact: true }).waitFor();
+    assert(await page.getByText(/perjalanan pada halaman ini/).isVisible());
     await page.screenshot({ path: `tmp/campaign-inbound-responses-${viewport.width}.png`, fullPage: true }); checks++;
     assert.deepEqual(errors, []); assert.deepEqual(external, []); assert.deepEqual(writes, []); checks++; await page.close();
   }

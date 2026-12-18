@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
+import { PublicInboundTracker } from "@/components/public-inbound-tracker";
 import { ReferralTracker } from "@/components/referral-tracker";
 import { AppToaster } from "@/components/app-toaster";
 import { ApiFetchBridge } from "@/components/api-fetch-bridge";
@@ -53,7 +54,7 @@ export default function RootLayout({
         <GlobalErrorHandler>
           <ServiceWorkerCleanup />
           <ApiFetchBridge />
-          <Suspense fallback={null}><ReferralTracker /></Suspense>
+          <Suspense fallback={null}><PublicInboundTracker /><ReferralTracker /></Suspense>
           <AppToaster />
           <div id="content" tabIndex={-1} className="contents">
             {children}

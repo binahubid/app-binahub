@@ -6,7 +6,8 @@ import { consultantRequest, stageLabels } from "@/lib/consultant-client";
 import { parseCsvRows } from "@/app/admin/_lib/prospect-import";
 import { ConsultantGrowthNav } from "./consultant-growth-nav";
 import { ConsultantPending, PendingSkeleton } from "./consultant-data";
-import { EmailDailyTable, EmailMetricsFeedback, EmailMetricsTimestamp, EmailRateCharts, emailMetricsEndpoint, emailRate, useEmailMetrics, type EmailMetricsSnapshot } from "./email-performance";
+import { EmailDailyTable, EmailDeliveryMetrics, EmailMetricsFeedback, EmailMetricsTimestamp, EmailRateCharts, emailMetricsEndpoint, emailRate, useEmailMetrics, type EmailMetricsSnapshot } from "./email-performance";
+import { OutboundDiagnosisProgress } from "./outbound-diagnosis-progress";
 
 type Data = {
   sales: { leads: number; won: number; lost: number; dealValue: number | null; pricedDeals: number; open: number; overdue: number };
@@ -23,7 +24,7 @@ type Data = {
 type Response = { current: Data; previous: Data | null; from: string; to: string };
 type Cell = string | number | null;
 type Row = Cell[];
-type View = "Ringkasan" | "Penjualan" | "Katalog" | "Klien" | "Email" | "Kampanye Ads" | "Referral";
+type View = "Ringkasan" | "Penjualan" | "Katalog" | "Klien" | "Email Blast" | "Email" | "Kampanye Ads" | "Referral";
 
 const endpoint = "/api/konsultan/analytics";
 const sourceLabels: Record<string, string> = {
@@ -86,45 +87,63 @@ async function requestEmailMetrics(url: string, init?: RequestInit) {
   return snapshot;
 }
 
-function AdminEmailAnalytics({ days, sender, step, revision }: { days: string; sender: string; step: string; revision: number }) {
-  const query = new URLSearchParams({ days, sender: sender || "all" });
-  if (step) query.set("step", step);
+function AdminEmailAnalytics({ days, blast, campaignId, onCampaignChange, step, revision }: {
+  days: string; blast: boolean; campaignId: string; onCampaignChange: (id: string) => void; step: string; revision: number;
+}) {
+  const query = new URLSearchParams({ days, sender: blast ? "binahub" : "consultant" });
+  if (blast) {
+    query.set("listCampaigns", "1");
+    if (campaignId) query.set("campaignId", campaignId);
+  } else if (step) query.set("step", step);
   const current = useEmailMetrics(emailMetricsEndpoint + "?" + query, requestEmailMetrics, revision);
   const data = current?.data;
-  const columns = ["Kampanye", "Pengirim", "Langkah", "Diterima Resend", "Terkirim", "Rasio terkirim",
+  const columns = ["Kampanye", ...(blast ? [] : ["Langkah"]), "Diterima Resend", "Terkirim", "Rasio terkirim",
     "Dibuka", "Open Rate", "Diklik", "Click Rate", "Ditolak", "Spam", "Gagal / perlu cek", "Menunggu"];
   const rows = data?.campaigns.toSorted((a, b) =>
     a.campaignName.localeCompare(b.campaignName, "id") || a.sender.localeCompare(b.sender) || a.step - b.step
   ).map((row) => [
-    row.campaignName, row.sender === "consultant" ? "Konsultan" : "BinaHub", row.step ? "Follow-up " + row.step : "Email pertama",
+    row.campaignName, ...(blast ? [] : [row.step ? "Follow-up " + row.step : "Email pertama"]),
     row.accepted, row.delivered, emailRate(row.delivered, row.accepted),
     row.opened, row.opened ? emailRate(row.opened, row.accepted) : "—", row.clicked, emailRate(row.clicked, row.accepted),
     row.bounced, row.complained, row.deliveryIssues, row.pending,
   ]) ?? [];
 
-  return <section aria-label="Kinerja email">
-    {data && <EmailMetricsTimestamp asOf={data.asOf} />}
+  return <section aria-label={blast ? "Kinerja Email Blast" : "Kinerja Email Konsultan"}>
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      {blast && <label className="grid gap-1 text-xs font-semibold text-slate-700">Kampanye Email Blast
+        <select className={field} value={campaignId} onChange={event => onCampaignChange(event.target.value)}>
+          <option value="">Semua kampanye</option>
+          {campaignId && !data?.availableCampaigns?.some(item => item.id === campaignId) && <option value={campaignId}>Kampanye terpilih</option>}
+          {data?.availableCampaigns?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </label>}
+      {data && <EmailMetricsTimestamp asOf={data.asOf} />}
+    </div>
     <EmailMetricsFeedback current={current} />
     {data && <>
       <EmailRateCharts data={data} />
+      {blast && <EmailDeliveryMetrics totals={data.totals} />}
       <section className="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <h2 className="font-bold text-slate-950">Hasil per kampanye dan langkah</h2>
+          <h2 className="font-bold text-slate-950">{blast ? "Hasil per kampanye Email Blast" : "Hasil per kampanye dan langkah"}</h2>
           <button type="button" className={button} disabled={!rows.length} onClick={() => download(columns, rows)}><Download size={16} /> Unduh CSV</button>
         </div>
         <Table columns={columns} rows={rows} empty="Belum ada pengiriman yang sesuai dengan filter." />
       </section>
       <EmailDailyTable data={data} />
     </>}
+    {blast && <OutboundDiagnosisProgress key={days + ":" + campaignId} days={days} campaignId={campaignId} revision={revision} />}
   </section>;
 }
 
-export function SalesAnalytics({ admin = false }: { admin?: boolean }) {
-  const [view, setView] = useState<View>("Ringkasan");
+export function SalesAnalytics({ admin = false, initialView = "Ringkasan", initialCampaignId = "" }: {
+  admin?: boolean; initialView?: View; initialCampaignId?: string;
+}) {
+  const [view, setView] = useState<View>(initialView);
   const [days, setDays] = useState("30");
   const [source, setSource] = useState("");
   const [compare, setCompare] = useState(false);
-  const [sender, setSender] = useState("");
+  const [campaignId, setCampaignId] = useState(initialCampaignId);
   const [step, setStep] = useState("");
   const [platform, setPlatform] = useState("");
   const [data, setData] = useState<Response | null>(null);
@@ -132,8 +151,9 @@ export function SalesAnalytics({ admin = false }: { admin?: boolean }) {
   const [message, setMessage] = useState("");
   const [reload, setReload] = useState(0);
   const [uploading, setUploading] = useState(false);
-  const adminEmail = admin && view === "Email";
-  const views: View[] = ["Ringkasan", "Penjualan", "Katalog", "Klien", "Email", ...(admin ? ["Kampanye Ads" as const] : []), "Referral"];
+  const blast = admin && view === "Email Blast";
+  const adminEmail = admin && (view === "Email" || blast);
+  const views: View[] = ["Ringkasan", "Penjualan", "Katalog", "Klien", ...(admin ? ["Email Blast" as const] : []), "Email", ...(admin ? ["Kampanye Ads" as const] : []), "Referral"];
   const filter = new URLSearchParams({ scope: admin ? "admin" : "mine", days, source, compare: compare ? "1" : "0" }).toString();
 
   useEffect(() => {
@@ -179,7 +199,7 @@ export function SalesAnalytics({ admin = false }: { admin?: boolean }) {
   const previous = data?.previous;
   const sales = current?.sales;
   const closeRate = sales ? ratio(sales.won,sales.won + sales.lost) : "—";
-  const mail = (current?.email ?? []).filter(row => (!sender || row.sender === sender) && (!step || String(row.step) === step));
+  const mail = (current?.email ?? []).filter(row => !step || String(row.step) === step);
   const ads = (current?.ads ?? []).filter(row => !platform || row.platform === platform);
   if (current) {
     if (view === "Ringkasan") {
@@ -227,12 +247,9 @@ export function SalesAnalytics({ admin = false }: { admin?: boolean }) {
       <label className="grid gap-1 text-xs font-semibold text-slate-700">Periode (WIB)<select className={field} value={days}
         onChange={event => change(() => setDays(event.target.value))}>{["7","30","90"].map(number =>
           <option key={number} value={number}>{number} hari terakhir</option>)}</select></label>
-      {adminEmail ? <>
-        <label className="grid gap-1 text-xs font-semibold text-slate-700">Pengirim<select className={field} value={sender} onChange={event => setSender(event.target.value)}>
-          <option value="">Semua pengirim</option><option value="binahub">BinaHub</option><option value="consultant">Konsultan</option></select></label>
-        <label className="grid gap-1 text-xs font-semibold text-slate-700">Langkah<select className={field} value={step} onChange={event => setStep(event.target.value)}>
-          <option value="">Semua langkah</option><option value="0">Email pertama</option>{[1,2,3].map(n => <option key={n} value={n}>Follow-up {n}</option>)}</select></label>
-      </> : <>
+      {adminEmail && !blast && <label className="grid gap-1 text-xs font-semibold text-slate-700">Langkah<select className={field} value={step} onChange={event => setStep(event.target.value)}>
+        <option value="">Semua langkah</option><option value="0">Email pertama</option>{[1,2,3].map(n => <option key={n} value={n}>Follow-up {n}</option>)}</select></label>}
+      {!adminEmail && <>
       <label className="grid gap-1 text-xs font-semibold text-slate-700">Sumber prospek<select className={field} value={source}
         onChange={event => change(() => setSource(event.target.value))}>
         <option value="">Semua sumber</option>{Object.entries(sourceLabels).slice(0,10).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
@@ -241,7 +258,7 @@ export function SalesAnalytics({ admin = false }: { admin?: boolean }) {
       {data && <span className="self-center text-xs text-slate-600">{data.from} s.d. {data.to}</span>}
       </>}
     </div>
-    {adminEmail && <AdminEmailAnalytics days={days} sender={sender} step={step} revision={reload} />}
+    {adminEmail && <AdminEmailAnalytics days={days} blast={blast} campaignId={campaignId} onCampaignChange={setCampaignId} step={step} revision={reload} />}
     {!adminEmail && error && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {message && <p role="status" className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
     {!adminEmail && !data && !error && (admin ? <PendingSkeleton message="Memuat analitik…" /> : <ConsultantPending message="Memuat analitik…" />)}

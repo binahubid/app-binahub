@@ -9,6 +9,7 @@ export type EmailMetricsSnapshot = {
   totals: EmailCounts;
   daily: Daily[];
   campaigns: (EmailCounts & { campaignId: string; campaignName: string; sender: "binahub" | "consultant"; step: number })[];
+  availableCampaigns?: { id: string; name: string }[];
   asOf: string;
 };
 export type EmailMetricsAction = (url: string, init?: RequestInit) => Promise<unknown>;
@@ -59,6 +60,31 @@ export function EmailMetricsFeedback({ current }: { current: ReturnType<typeof u
 
 export function EmailMetricsTimestamp({ asOf }: { asOf: string }) {
   return <p className="mt-1 text-xs text-slate-600">Data dimuat {updatedAt.format(new Date(asOf))} WIB</p>;
+}
+
+const deliveryStats: { title: string; field: keyof EmailCounts; rate?: boolean }[] = [
+  { title: "Diterima Resend", field: "accepted" },
+  { title: "Sampai ke server penerima", field: "delivered", rate: true },
+  { title: "Ditolak (bounce)", field: "bounced", rate: true },
+  { title: "Ditandai spam", field: "complained", rate: true },
+  { title: "Pernah tertunda", field: "delayed" },
+  { title: "Gagal dikirim", field: "failed" },
+  { title: "Dicegah Resend", field: "suppressed" },
+  { title: "Diblokir sebelum kirim", field: "blocked" },
+  { title: "Antrean / diproses", field: "pending" },
+  { title: "Perlu diperiksa", field: "uncertain" },
+];
+
+export function EmailDeliveryMetrics({ totals }: { totals: EmailCounts }) {
+  return <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:grid-cols-3 xl:grid-cols-5">
+    {deliveryStats.map(({ title, field, rate }) => <div key={field} className="min-w-0 bg-white p-3 sm:p-4">
+      <dt className="text-xs font-medium text-slate-600">{title}</dt>
+      <dd className="mt-1 flex flex-wrap items-baseline gap-x-2">
+        <strong className="text-xl font-semibold tabular-nums text-[#0B2C6B]">{number.format(totals[field])}</strong>
+        {rate && totals.accepted > 0 && <span className="text-xs tabular-nums text-slate-600">{emailRate(totals[field], totals.accepted)}</span>}
+      </dd>
+    </div>)}
+  </dl>;
 }
 
 export function EmailRateCharts({ data }: { data: EmailMetricsSnapshot }) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { Suspense, useState, useEffect, useRef } from "react";
 import { AnimatePresence } from "framer-motion";
 import { ArrowLeft, ArrowRight, AlertTriangle, X } from "lucide-react";
 import { motion } from "framer-motion";
@@ -16,13 +16,14 @@ import { ContactStep } from "./_steps/contact-step";
 import { SuccessStep } from "./_steps/success-step";
 
 import { useLocale } from "@/i18n/use-locale";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { readAssessmentAttribution, readAssessmentJourneyId, storeAssessmentJourneyId } from "@/lib/attribution";
 
 import { submitAssessment } from "@/lib/assessment-submit";
 import { ensureReferralCapture } from "@/lib/referral-client";
 
-const TOTAL_STEPS = 11;
+const QUESTIONNAIRE_STEPS = [2, 3, 4, 5, 6, 7, 8, 9, 0, 10, 11];
+const STANDARD_STEPS = [1, ...QUESTIONNAIRE_STEPS];
 const SPEED_LINES = [
   { width: 46, duration: 0.48 },
   { width: 72, duration: 0.66 },
@@ -51,9 +52,18 @@ const STEP_CONTEXT_EN = [
 ];
 
 export default function InsightPage() {
+  return <Suspense fallback={<div className="min-h-screen bg-[#F5F7FA]" />}><InsightQuestionnaire /></Suspense>;
+}
+
+function InsightQuestionnaire() {
   const locale = useLocale();
   const router = useRouter();
-  const [step, setStep] = useState(0);
+  const search = useSearchParams();
+  const fromEmail = search.get("flow") === "email-blast";
+  const steps = fromEmail ? QUESTIONNAIRE_STEPS : STANDARD_STEPS;
+  const totalSteps = steps.length - 1;
+  const [position, setPosition] = useState(0);
+  const step = steps[position] ?? 11;
   const [formData, setFormData] = useState<FormData>({
     email: "", company: "", employees: "", name: "", department: "",
     role: "", whatsapp: "", challenge: "", target: "", industry: "", location: "",
@@ -68,6 +78,30 @@ export default function InsightPage() {
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const submissionKeyRef = useRef<string>(crypto.randomUUID());
   const journeyStartRecordedRef = useRef(false);
+  const latestProgress = useRef("");
+  const answered = Object.keys(answers).length;
+  const hasProgress = position > 0 || answered > 0;
+  const progressStage = step >= 2 && step <= 8 ? "questions"
+    : step === 9 ? "context" : step === 0 ? "organization" : step === 10 ? "contact" : null;
+
+  useEffect(() => {
+    if (!fromEmail || !progressStage || !search.get("bh_journey")) return;
+    const journeyId = readAssessmentJourneyId(window.location.search);
+    if (!journeyId) return;
+    const body = JSON.stringify({ journeyId, stage: progressStage, answered });
+    if (latestProgress.current === body) return;
+    latestProgress.current = body;
+    void fetch("/api/acquisition/assessment-progress", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+      keepalive: true,
+    }).then(response => {
+      if (!response.ok && latestProgress.current === body) latestProgress.current = "";
+    }).catch(() => {
+      if (latestProgress.current === body) latestProgress.current = "";
+    });
+  }, [answered, fromEmail, progressStage, search]);
 
   // Starts an anonymous journey once the public assessment is opened. This is
   // evidence only: no lead is created and no message is sent at this stage.
@@ -98,28 +132,28 @@ export default function InsightPage() {
   // ── Safety Measures ────────────────────────────────────────────────────────
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (step > 0 && step < 11 && !submissionAccepted) {
+      if (hasProgress && step < 11 && !submissionAccepted) {
         e.preventDefault();
         e.returnValue = "";
       }
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [step, submissionAccepted]);
+  }, [hasProgress, step, submissionAccepted]);
 
   useEffect(() => {
-    if (step > 0 && step < 10) {
+    if (hasProgress && step < 11 && !submissionAccepted) {
       window.history.pushState({ trap: true }, "", window.location.href);
     }
     const handlePopState = () => {
-      if (step > 0 && step < 11 && !submissionAccepted) {
+      if (hasProgress && step < 11 && !submissionAccepted) {
         setShowExitConfirm(true);
         window.history.pushState({ trap: true }, "", window.location.href);
       }
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [step, submissionAccepted]);
+  }, [hasProgress, step, submissionAccepted]);
 
   // ── Scroll to top on step change ──────────────────────────────────────────
   useEffect(() => {
@@ -128,7 +162,7 @@ export default function InsightPage() {
 
   // ── Navigation ──────────────────────────────────────────────────────────────
   const nextStep = () => {
-    setStep((s) => s + 1);
+    setPosition((current) => Math.min(totalSteps, current + 1));
   };
   const exitAssessment = () => {
     const fromProgram = new URLSearchParams(window.location.search).get("source") === "program";
@@ -145,12 +179,13 @@ export default function InsightPage() {
     window.open(destination.toString(), "_self");
   };
   const prevStep = () => {
-    if (step <= 0) {
-      exitAssessment();
+    if (position === 0) {
+      if (hasProgress && !submissionAccepted) setShowExitConfirm(true);
+      else exitAssessment();
       return;
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
-    setStep((s) => Math.max(0, s - 1));
+    setPosition((current) => Math.max(0, current - 1));
   };
 
   const confirmBack = () => {
@@ -183,7 +218,7 @@ export default function InsightPage() {
         attribution: readAssessmentAttribution(window.location.search, window.location.href, document.referrer),
         locale,
       }, submissionKeyRef.current, () => setSubmissionAccepted(true));
-      setStep(11);
+      setPosition(totalSteps);
     } catch (error) {
       console.error("Submission error:", error);
       alert(copy.submitError + (error instanceof Error ? error.message : copy.connectionError));
@@ -203,7 +238,7 @@ export default function InsightPage() {
     return true;
   };
 
-  const progressPercent = step >= 0 ? Math.min(100, (step / TOTAL_STEPS) * 100) : 0;
+  const progressPercent = (position / totalSteps) * 100;
   const currentContext = step >= 0 && step < 11 ? (locale === "en" ? STEP_CONTEXT_EN : STEP_CONTEXT)[step] : null;
   const copy = locale === "en"
     ? {
@@ -306,7 +341,7 @@ export default function InsightPage() {
         <header className="insight-header fixed top-0 inset-x-0 h-16 flex items-center justify-between px-6 md:px-12 z-50 bg-white/92 backdrop-blur-sm border-b border-black/[0.03]">
           <button 
             onClick={() => {
-              if (step > 0 && step < 11 && !submissionAccepted) {
+              if (hasProgress && step < 11 && !submissionAccepted) {
                 setShowExitConfirm(true);
               } else {
                 exitAssessment();
@@ -324,7 +359,7 @@ export default function InsightPage() {
           </button>
           <div className="text-right">
             <div className="text-[10px] font-bold tracking-[0.2em] text-black/24 uppercase">
-              {step === 11 ? copy.done : `${copy.step} ${step + 1} ${copy.of} ${TOTAL_STEPS}`}
+              {step === 11 ? copy.done : `${copy.step} ${position + 1} ${copy.of} ${totalSteps}`}
             </div>
             {currentContext && (
               <div className="mt-1 hidden text-[11px] font-medium text-[#0B2C6B]/60 md:block">
@@ -344,6 +379,10 @@ export default function InsightPage() {
 
       {/* Main content */}
       <main className="mt-16 flex w-full flex-1 flex-col items-center justify-center pb-24">
+        {fromEmail && position === 0 && <p className="mt-5 px-6 text-center text-sm text-[#0B2C6B]/80">
+          {locale === "en" ? "Answer based on how your team works today. You’ll enter your organization and contact details at the end."
+            : "Jawab sesuai kondisi tim saat ini. Data perusahaan dan kontak akan diisi di akhir."}
+        </p>}
         <AnimatePresence mode="wait">
           {step === 0  && !isSubmitting && <LeadCaptureStep formData={formData} onChange={handleFormChange} onNext={handleSubmitLead} onPrev={prevStep} />}
           {step === 1  && !isSubmitting && <InstructionStep onNext={nextStep} onPrev={prevStep} />}

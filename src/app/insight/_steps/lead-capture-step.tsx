@@ -23,9 +23,8 @@ const COPY = {
   id: {
     title: "Profil Organisasi",
     subtitle: "Berikan informasi dasar untuk personalisasi laporan diagnostik tim Anda.",
-    contextTitle: "Data awal membantu laporan membaca konteks organisasi Anda.",
-    contextBody:
-      "Informasi ini digunakan untuk menyesuaikan analisis, bukan untuk membuat proses terasa administratif.",
+    contextTitle: "Lengkapi konteks organisasi Anda.",
+    contextBody: "Informasi ini membantu kami menyesuaikan laporan dengan kondisi organisasi Anda.",
     badges: [
       ["5-7 menit", "Estimasi pengisian"],
       ["49 indikator", "Membaca 7 area"],
@@ -48,14 +47,13 @@ const COPY = {
       location: "Contoh: Jakarta / Makassar",
     },
     back: "Kembali",
-    next: "Lanjut ke Instruksi",
+    next: "Lanjut ke Kontak",
   },
   en: {
     title: "Organization Profile",
     subtitle: "Share basic information so we can personalize your team diagnostic report.",
-    contextTitle: "Initial data helps the report read your organizational context.",
-    contextBody:
-      "This information is used to tailor the analysis, not to make the process feel administrative.",
+    contextTitle: "Complete your organization profile.",
+    contextBody: "This information helps us tailor the report to your organization.",
     badges: [
       ["5-7 minutes", "Estimated completion"],
       ["49 indicators", "Across 7 areas"],
@@ -78,7 +76,7 @@ const COPY = {
       location: "Example: Jakarta / Makassar",
     },
     back: "Back",
-    next: "Continue to Instructions",
+    next: "Continue to Contact",
   },
 };
 

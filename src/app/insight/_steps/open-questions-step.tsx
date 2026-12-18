@@ -23,7 +23,7 @@ const COPY = {
     consequencePlaceholder: "Opsional, tuliskan dampak bisnis atau risiko yang paling terasa...",
     back: "Kembali",
     processing: "Memproses Data...",
-    submit: "Lanjut ke Kontak",
+    submit: "Lanjut ke Profil Organisasi",
   },
   en: {
     challenge: "What is your team's biggest challenge right now?",
@@ -36,7 +36,7 @@ const COPY = {
     consequencePlaceholder: "Optional, describe the main business impact or risk...",
     back: "Back",
     processing: "Processing Data...",
-    submit: "Continue to Contact",
+    submit: "Continue to Organization Profile",
   },
 };
 

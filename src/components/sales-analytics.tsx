@@ -6,6 +6,7 @@ import { consultantRequest, stageLabels } from "@/lib/consultant-client";
 import { parseCsvRows } from "@/app/admin/_lib/prospect-import";
 import { ConsultantGrowthNav } from "./consultant-growth-nav";
 import { ConsultantPending, PendingSkeleton } from "./consultant-data";
+import { EmailDailyTable, EmailMetricsFeedback, EmailMetricsTimestamp, EmailRateCharts, emailMetricsEndpoint, emailRate, useEmailMetrics, type EmailMetricsSnapshot } from "./email-performance";
 
 type Data = {
   sales: { leads: number; won: number; lost: number; dealValue: number | null; pricedDeals: number; open: number; overdue: number };
@@ -77,6 +78,47 @@ function download(columns: string[], rows: Row[]) {
   setTimeout(() => URL.revokeObjectURL(file), 1000);
 }
 
+async function requestEmailMetrics(url: string, init?: RequestInit) {
+  const snapshot = await consultantRequest<EmailMetricsSnapshot>(url, undefined, "GET", init?.signal ?? undefined);
+  if (!Array.isArray(snapshot?.campaigns) || snapshot.campaigns.some((row) =>
+    typeof row.campaignName !== "string" || typeof row.deliveryIssues !== "number"
+  )) throw new Error("Rincian kampanye email belum tersedia.");
+  return snapshot;
+}
+
+function AdminEmailAnalytics({ days, sender, step, revision }: { days: string; sender: string; step: string; revision: number }) {
+  const query = new URLSearchParams({ days, sender: sender || "all" });
+  if (step) query.set("step", step);
+  const current = useEmailMetrics(emailMetricsEndpoint + "?" + query, requestEmailMetrics, revision);
+  const data = current?.data;
+  const columns = ["Kampanye", "Pengirim", "Langkah", "Diterima Resend", "Terkirim", "Rasio terkirim",
+    "Dibuka", "Open Rate", "Diklik", "Click Rate", "Ditolak", "Spam", "Gagal / perlu cek", "Menunggu"];
+  const rows = data?.campaigns.toSorted((a, b) =>
+    a.campaignName.localeCompare(b.campaignName, "id") || a.sender.localeCompare(b.sender) || a.step - b.step
+  ).map((row) => [
+    row.campaignName, row.sender === "consultant" ? "Konsultan" : "BinaHub", row.step ? "Follow-up " + row.step : "Email pertama",
+    row.accepted, row.delivered, emailRate(row.delivered, row.accepted),
+    row.opened, row.opened ? emailRate(row.opened, row.accepted) : "—", row.clicked, emailRate(row.clicked, row.accepted),
+    row.bounced, row.complained, row.deliveryIssues, row.pending,
+  ]) ?? [];
+
+  return <section aria-label="Kinerja email">
+    {data && <EmailMetricsTimestamp asOf={data.asOf} />}
+    <EmailMetricsFeedback current={current} />
+    {data && <>
+      <EmailRateCharts data={data} />
+      <section className="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <h2 className="font-bold text-slate-950">Hasil per kampanye dan langkah</h2>
+          <button type="button" className={button} disabled={!rows.length} onClick={() => download(columns, rows)}><Download size={16} /> Unduh CSV</button>
+        </div>
+        <Table columns={columns} rows={rows} empty="Belum ada pengiriman yang sesuai dengan filter." />
+      </section>
+      <EmailDailyTable data={data} />
+    </>}
+  </section>;
+}
+
 export function SalesAnalytics({ admin = false }: { admin?: boolean }) {
   const [view, setView] = useState<View>("Ringkasan");
   const [days, setDays] = useState("30");
@@ -90,16 +132,18 @@ export function SalesAnalytics({ admin = false }: { admin?: boolean }) {
   const [message, setMessage] = useState("");
   const [reload, setReload] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const adminEmail = admin && view === "Email";
   const views: View[] = ["Ringkasan", "Penjualan", "Katalog", "Klien", "Email", ...(admin ? ["Kampanye Ads" as const] : []), "Referral"];
   const filter = new URLSearchParams({ scope: admin ? "admin" : "mine", days, source, compare: compare ? "1" : "0" }).toString();
 
   useEffect(() => {
+    if (adminEmail) return;
     const controller = new AbortController();
     void consultantRequest<Response>(endpoint + "?" + filter, undefined, "GET", controller.signal)
-      .then(value => { setError(""); setData(value); })
+      .then(value => { if (!controller.signal.aborted) { setError(""); setData(value); } })
       .catch(error => { if (!controller.signal.aborted) setError(error.message); });
     return () => controller.abort();
-  }, [filter, reload]);
+  }, [adminEmail, filter, reload]);
 
   function change(apply: () => void) {
     setData(null); setError(""); apply();
@@ -183,17 +227,25 @@ export function SalesAnalytics({ admin = false }: { admin?: boolean }) {
       <label className="grid gap-1 text-xs font-semibold text-slate-700">Periode (WIB)<select className={field} value={days}
         onChange={event => change(() => setDays(event.target.value))}>{["7","30","90"].map(number =>
           <option key={number} value={number}>{number} hari terakhir</option>)}</select></label>
+      {adminEmail ? <>
+        <label className="grid gap-1 text-xs font-semibold text-slate-700">Pengirim<select className={field} value={sender} onChange={event => setSender(event.target.value)}>
+          <option value="">Semua pengirim</option><option value="binahub">BinaHub</option><option value="consultant">Konsultan</option></select></label>
+        <label className="grid gap-1 text-xs font-semibold text-slate-700">Langkah<select className={field} value={step} onChange={event => setStep(event.target.value)}>
+          <option value="">Semua langkah</option><option value="0">Email pertama</option>{[1,2,3].map(n => <option key={n} value={n}>Follow-up {n}</option>)}</select></label>
+      </> : <>
       <label className="grid gap-1 text-xs font-semibold text-slate-700">Sumber prospek<select className={field} value={source}
         onChange={event => change(() => setSource(event.target.value))}>
         <option value="">Semua sumber</option>{Object.entries(sourceLabels).slice(0,10).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={compare}
         onChange={event => change(() => setCompare(event.target.checked))} /> Bandingkan periode</label>
       {data && <span className="self-center text-xs text-slate-600">{data.from} s.d. {data.to}</span>}
+      </>}
     </div>
-    {error && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+    {adminEmail && <AdminEmailAnalytics days={days} sender={sender} step={step} revision={reload} />}
+    {!adminEmail && error && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {message && <p role="status" className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
-    {!data && !error && (admin ? <PendingSkeleton message="Memuat analitik…" /> : <ConsultantPending message="Memuat analitik…" />)}
-    {current && sales && <>
+    {!adminEmail && !data && !error && (admin ? <PendingSkeleton message="Memuat analitik…" /> : <ConsultantPending message="Memuat analitik…" />)}
+    {!adminEmail && current && sales && <>
       {(view === "Ringkasan" || view === "Penjualan") && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric title="Prospek baru" value={number(sales.leads)} note="Kontak CRM yang dibuat dalam periode ini." delta={previous ? sales.leads-previous.sales.leads : undefined}/>
         <Metric title="Deal menang" value={number(sales.won)} note="Peluang yang disepakati pada periode ini." delta={previous ? sales.won-previous.sales.won : undefined}/>
@@ -225,8 +277,6 @@ export function SalesAnalytics({ admin = false }: { admin?: boolean }) {
         <Metric title="Deal menang" value={number(current.referrals.won)} note="Deal yang disepakati pada periode ini." />
       </div>}
       {view === "Email" && <div className="flex flex-wrap gap-3">
-        {admin && <label className="grid gap-1 text-xs font-semibold">Pengirim<select className={field} value={sender} onChange={event => setSender(event.target.value)}>
-          <option value="">Semua pengirim</option><option value="binahub">BinaHub</option><option value="consultant">Konsultan</option></select></label>}
         <label className="grid gap-1 text-xs font-semibold">Langkah<select className={field} value={step} onChange={event => setStep(event.target.value)}>
           <option value="">Semua langkah</option><option value="0">Email pertama</option>{[1,2,3].map(n => <option key={n} value={n}>Follow-up {n}</option>)}</select></label>
       </div>}

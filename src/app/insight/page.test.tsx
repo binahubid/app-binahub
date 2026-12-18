@@ -22,7 +22,6 @@ vi.mock("./_steps/open-questions-step", () => ({
   OpenQuestionsStep: ({ onNext }: { onNext: React.FormEventHandler<HTMLFormElement> }) =>
     <form onSubmit={onNext}><button type="submit">Selesai konteks</button></form>,
 }));
-vi.mock("./_steps/contact-step", () => ({ ContactStep: () => <h2>Konfirmasi Kontak</h2> }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -73,7 +72,10 @@ it("begins an email blast diagnosis with instructions and general context, then 
   fireEvent.change(screen.getByRole("textbox", { name: "Jabatan" }), { target: { value: "Kepala SDM" } });
   fireEvent.change(screen.getByRole("textbox", { name: "Nama perusahaan" }), { target: { value: "Perusahaan Contoh" } });
   fireEvent.click(screen.getByRole("button", { name: "Lanjut ke Kontak" }));
-  expect(screen.getByRole("heading", { name: "Konfirmasi Kontak" })).toBeVisible();
+  expect(screen.getByRole("form", { name: "Konfirmasi Kontak" })).toBeVisible();
+  expect(screen.getByRole("textbox", { name: /email profesional/i })).toBeRequired();
+  expect(screen.getByRole("textbox", { name: /whatsapp aktif/i })).toBeRequired();
+  expect(screen.getByRole("textbox", { name: /kode referral/i })).not.toBeRequired();
 
   const progress = () => send.mock.calls
     .filter(([url]) => url === "/api/acquisition/assessment-progress")

@@ -1,8 +1,8 @@
-import { motion } from "framer-motion";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { Factory, MapPin, Users } from "lucide-react";
 import type { FormEventHandler } from "react";
 import { LIKERT_OPTIONS, type FormData } from "../_types";
 import { useLocale } from "@/i18n/use-locale";
+import { DiagnosisFormStep, inputClass, labelClass } from "./diagnosis-form-step";
 
 const EMPLOYEE_OPTIONS = [
   { value: "< 5", label: "< 5" },
@@ -66,80 +66,66 @@ interface InstructionStepProps {
   onPrev: () => void;
 }
 
-const inputClass = "w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-3 text-base text-[#142846] placeholder:text-[#65748A] focus:border-[#0B2C6B] focus:outline-2 focus:outline-offset-1 focus:outline-[#0B2C6B] sm:text-sm";
-const labelClass = "mb-1.5 block text-sm font-semibold text-[#142846]";
-
 export function InstructionStep({ formData, onChange, onNext, onPrev }: InstructionStepProps) {
   const copy = COPY[useLocale()];
   return (
-    <motion.div
-      key="instruction"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
-      className="w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-12"
+    <DiagnosisFormStep
+      heading="h1"
+      title={copy.title}
+      subtitle={copy.introduction}
+      onSubmit={onNext}
+      onBack={onPrev}
+      backLabel={copy.back}
+      submitLabel={copy.start}
     >
-      <h1 className="mb-5 text-3xl font-semibold leading-tight tracking-tight text-[#0B2C6B] sm:mb-8 sm:text-4xl">
-        {copy.title}
-      </h1>
-      <div className="grid gap-6 md:grid-cols-2 md:items-start lg:gap-10">
-        <section aria-labelledby="insight-instructions-title" className="min-w-0">
-          <h2 id="insight-instructions-title" className="text-xl font-semibold text-[#0B2C6B]">
-            {copy.instructions}
-          </h2>
-          <p className="mt-2.5 text-sm leading-relaxed text-[#42536A]">{copy.introduction}</p>
-          <p className="mt-3 text-sm leading-relaxed text-[#42536A]">{copy.rating}</p>
-          <ul className="my-3 divide-y divide-[#DCE4EE] border-y border-[#DCE4EE] text-sm text-[#142846]">
-            {LIKERT_OPTIONS.map(({ value }, index) => (
-              <li key={value} className="flex items-center gap-3 py-1.5">
-                <strong className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs ${SCALE_COLORS[value]}`}>
-                  {value}
-                </strong>
-                {copy.scale[index]}
-              </li>
-            ))}
-          </ul>
-          <p className="text-sm leading-relaxed text-[#42536A]">{copy.review}</p>
-        </section>
+      <section aria-labelledby="insight-instructions-title" className="mb-6 rounded-[12px] bg-[#F5F7FA] px-4 py-3.5 text-[#334155] sm:px-5">
+        <h2 id="insight-instructions-title" className="text-base font-semibold text-[#0B2C6B]">{copy.instructions}</h2>
+        <p className="mt-1.5 text-sm leading-relaxed">{copy.rating}</p>
+        <ul className="my-3 grid gap-x-4 gap-y-1.5 border-y border-[#DCE4EE] py-2.5 text-xs sm:grid-cols-2">
+          {LIKERT_OPTIONS.map(({ value }, index) => (
+            <li key={value} className="flex min-w-0 items-center gap-2">
+              <strong className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs ${SCALE_COLORS[value]}`}>
+                {value}
+              </strong>
+              {copy.scale[index]}
+            </li>
+          ))}
+        </ul>
+        <p className="text-sm leading-relaxed">{copy.review}</p>
+      </section>
 
-        <form onSubmit={onNext} aria-labelledby="insight-organization-context-title" className="min-w-0 rounded-xl border border-[#DCE4EE] bg-white p-5 sm:p-7">
-          <h2 id="insight-organization-context-title" className="text-xl font-semibold text-[#0B2C6B]">
-            {copy.profile}
-          </h2>
-          <p className="mt-1 text-sm text-[#42536A]">{copy.required}</p>
-
-          <div className="mt-5 space-y-4">
-            <div>
-              <label htmlFor="insight-industry" className={labelClass}>{copy.industry}</label>
-              <input id="insight-industry" required minLength={2} maxLength={200}
-                placeholder={copy.industryExample} value={formData.industry}
-                onChange={event => onChange({ industry: event.target.value })} className={inputClass} />
-            </div>
-            <div>
-              <label htmlFor="insight-employees" className={labelClass}>{copy.employees}</label>
-              <select id="insight-employees" required value={formData.employees}
-                onChange={event => onChange({ employees: event.target.value })} className={inputClass}>
-                <option value="" disabled>{copy.selectEmployees}</option>
-                {EMPLOYEE_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="insight-location" className={labelClass}>{copy.location}</label>
-              <input id="insight-location" required minLength={2} maxLength={300}
-                placeholder={copy.locationExample} value={formData.location}
-                onChange={event => onChange({ location: event.target.value })} className={inputClass} />
-            </div>
+      <section aria-labelledby="insight-organization-context-title">
+        <h2 id="insight-organization-context-title" className="text-base font-semibold text-[#0B2C6B]">{copy.profile}</h2>
+        <p className="mt-1 text-sm text-[#475569]">{copy.required}</p>
+        <div className="mt-4 grid gap-x-4 gap-y-5 sm:grid-cols-2">
+          <div>
+            <label htmlFor="insight-industry" className={labelClass}>
+              <Factory size={14} className="shrink-0 text-[#D9A441]" aria-hidden="true" /> {copy.industry}
+            </label>
+            <input id="insight-industry" required minLength={2} maxLength={200}
+              placeholder={copy.industryExample} value={formData.industry}
+              onChange={event => onChange({ industry: event.target.value })} className={inputClass} />
           </div>
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-            <button type="button" onClick={onPrev} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-[#0B2C6B] hover:bg-[#EEF3FA]">
-              <ArrowLeft size={16} aria-hidden="true" /> {copy.back}
-            </button>
-            <button type="submit" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#0B2C6B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#123D88]">
-              {copy.start} <ArrowRight size={16} aria-hidden="true" />
-            </button>
+          <div>
+            <label htmlFor="insight-employees" className={labelClass}>
+              <Users size={14} className="shrink-0 text-[#D9A441]" aria-hidden="true" /> {copy.employees}
+            </label>
+            <select id="insight-employees" required value={formData.employees}
+              onChange={event => onChange({ employees: event.target.value })} className={inputClass}>
+              <option value="" disabled>{copy.selectEmployees}</option>
+              {EMPLOYEE_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+            </select>
           </div>
-        </form>
-      </div>
-    </motion.div>
+          <div className="sm:col-span-2">
+            <label htmlFor="insight-location" className={labelClass}>
+              <MapPin size={14} className="shrink-0 text-[#D9A441]" aria-hidden="true" /> {copy.location}
+            </label>
+            <input id="insight-location" required minLength={2} maxLength={300}
+              placeholder={copy.locationExample} value={formData.location}
+              onChange={event => onChange({ location: event.target.value })} className={inputClass} />
+          </div>
+        </div>
+      </section>
+    </DiagnosisFormStep>
   );
 }

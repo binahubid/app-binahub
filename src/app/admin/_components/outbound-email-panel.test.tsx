@@ -14,6 +14,31 @@ beforeEach(() => { action.mockReset(); action.mockImplementation(async (_url, in
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 const go = (name: string) => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}$`) }));
 describe("guided outbound workspace", () => {
+  it("loads engagement rates only on Hasil and applies the analytics filters without changing the campaign workflow", async () => {
+    action.mockImplementation(async (url) => {
+      if (!url.includes("/email/analytics?")) return structuredClone(fixture);
+      const counts = { accepted: 156, delivered: 149, opened: 24, clicked: 13, resendClicked: 12, websiteClicked: 8, bounced: 7, complained: 0, delayed: 0, failed: 0, suppressed: 0, blocked: 0, pending: 0, uncertain: 0 };
+      return {
+        totals: counts, campaigns: [{ campaignId: campaign.id, ...counts }], asOf: "2026-12-18T03:30:00Z",
+        daily: [{ day: "2026-12-17", accepted: 156, delivered: 149, opened: 24, clicked: 13 }],
+      };
+    });
+    renderPanel();
+    await screen.findByRole("checkbox", { name: "Pilih rina@example.com" });
+    expect(action.mock.calls.some(([url]) => url.includes("/email/analytics?"))).toBe(false);
+    go("Hasil");
+    const openChart = (await screen.findByRole("heading", { name: "Open Rate" })).closest("article")!;
+    const clickChart = screen.getByRole("heading", { name: "Click Rate" }).closest("article")!;
+    expect(within(openChart).getByText("15,38%")).toBeVisible();
+    expect(within(clickChart).getByText("8,33%")).toBeVisible();
+    expect(action.mock.calls.some(([url]) => url.endsWith("days=14&campaignId=campaign-one"))).toBe(true);
+    fireEvent.change(screen.getByLabelText("Cakupan analitik"), { target: { value: "all" } });
+    fireEvent.change(screen.getByLabelText("Periode analitik"), { target: { value: "30" } });
+    expect(await screen.findByRole("columnheader", { name: "Kampanye" })).toBeVisible();
+    expect(action.mock.calls.some(([url]) => url.endsWith("/analytics?days=30"))).toBe(true);
+    expect(action.mock.calls.some(([, init]) => init?.method)).toBe(false);
+  });
+
   it("saves a manually written email for this campaign and locale without sending", async () => {
     renderPanel();
     await screen.findByRole("checkbox", { name: "Pilih rina@example.com" });

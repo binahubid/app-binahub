@@ -1,6 +1,6 @@
 import {readFileSync,existsSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
-import config from '../../next.config';
+import { appNextConfig } from '../../config/app-next-config';
 const css=readFileSync('src/app/globals.css','utf8');
 describe('self-hosted BinaHub font under existing CSP',()=>{
  it('loads the existing brand family without Google stylesheet imports',()=>{
@@ -15,7 +15,8 @@ describe('self-hosted BinaHub font under existing CSP',()=>{
   expect(readFileSync('public/fonts/plus-jakarta-sans/OFL.txt','utf8')).toContain('SIL OPEN FONT LICENSE Version 1.1');
  });
  it('keeps font and stylesheet policy same-origin without allowlisting Google',async()=>{
-  const rules=await config.headers!();const policy=rules.find(rule=>rule.source==='/:path*')?.headers.find(header=>header.key==='Content-Security-Policy')?.value;
+  const rules = await appNextConfig.headers?.() ?? [];
+  const policy = rules.find(rule => rule.source === '/:path*')?.headers.find(header => header.key === 'Content-Security-Policy')?.value;
   expect(policy).toContain("style-src 'self' 'unsafe-inline'");expect(policy).toContain("font-src 'self' data:");
   expect(policy).not.toMatch(/fonts\.googleapis|fonts\.gstatic/);
  });

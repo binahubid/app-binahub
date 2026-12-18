@@ -12,6 +12,14 @@ const EMPLOYEE_OPTIONS = [
   { value: "500+", label: "500+" },
 ];
 
+const SCALE_COLORS = {
+  1: "bg-red-100 text-red-800",
+  2: "bg-orange-100 text-orange-800",
+  3: "bg-slate-200 text-slate-800",
+  4: "bg-blue-100 text-blue-800",
+  5: "bg-emerald-100 text-emerald-800",
+};
+
 const COPY = {
   id: {
     title: "Diagnosis Tim/Organisasi",
@@ -28,7 +36,6 @@ const COPY = {
     selectEmployees: "Pilih rentang jumlah karyawan",
     location: "Kota atau provinsi tempat tim bekerja",
     locationExample: "Contoh: Bandung atau Jawa Barat",
-    identity: "Nama, jabatan, nama perusahaan, dan kontak diisi di akhir untuk keperluan laporan.",
     back: "Kembali",
     start: "Mulai diagnosis",
   },
@@ -47,7 +54,6 @@ const COPY = {
     selectEmployees: "Select an employee count range",
     location: "City or province where the team works",
     locationExample: "Example: Bandung or West Java",
-    identity: "You will enter your name, role, company name, and contact details at the end for your report.",
     back: "Back",
     start: "Start diagnostic",
   },
@@ -86,7 +92,7 @@ export function InstructionStep({ formData, onChange, onNext, onPrev }: Instruct
           <ul className="my-3 divide-y divide-[#DCE4EE] border-y border-[#DCE4EE] text-sm text-[#142846]">
             {LIKERT_OPTIONS.map(({ value }, index) => (
               <li key={value} className="flex items-center gap-3 py-1.5">
-                <strong className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded bg-[#E6EDF8] text-xs text-[#0B2C6B]">
+                <strong className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs ${SCALE_COLORS[value]}`}>
                   {value}
                 </strong>
                 {copy.scale[index]}
@@ -124,7 +130,6 @@ export function InstructionStep({ formData, onChange, onNext, onPrev }: Instruct
                 onChange={event => onChange({ location: event.target.value })} className={inputClass} />
             </div>
           </div>
-          <p className="mt-4 text-sm leading-relaxed text-[#42536A]">{copy.identity}</p>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <button type="button" onClick={onPrev} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-[#0B2C6B] hover:bg-[#EEF3FA]">
               <ArrowLeft size={16} aria-hidden="true" /> {copy.back}

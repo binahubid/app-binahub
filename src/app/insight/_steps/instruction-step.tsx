@@ -70,62 +70,62 @@ export function InstructionStep({ formData, onChange, onNext, onPrev }: Instruct
   const copy = COPY[useLocale()];
   return (
     <DiagnosisFormStep
-      heading="h1"
-      title={copy.title}
-      subtitle={copy.introduction}
+      title={copy.profile}
+      subtitle={copy.required}
       onSubmit={onNext}
       onBack={onPrev}
       backLabel={copy.back}
       submitLabel={copy.start}
-    >
-      <section aria-labelledby="insight-instructions-title" className="mb-6 rounded-[12px] bg-[#F5F7FA] px-4 py-3.5 text-[#334155] sm:px-5">
-        <h2 id="insight-instructions-title" className="text-base font-semibold text-[#0B2C6B]">{copy.instructions}</h2>
-        <p className="mt-1.5 text-sm leading-relaxed">{copy.rating}</p>
-        <ul className="my-3 grid gap-x-4 gap-y-1.5 border-y border-[#DCE4EE] py-2.5 text-xs sm:grid-cols-2">
-          {LIKERT_OPTIONS.map(({ value }, index) => (
-            <li key={value} className="flex min-w-0 items-center gap-2">
-              <strong className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs ${SCALE_COLORS[value]}`}>
-                {value}
-              </strong>
-              {copy.scale[index]}
-            </li>
-          ))}
-        </ul>
-        <p className="text-sm leading-relaxed">{copy.review}</p>
-      </section>
-
-      <section aria-labelledby="insight-organization-context-title">
-        <h2 id="insight-organization-context-title" className="text-base font-semibold text-[#0B2C6B]">{copy.profile}</h2>
-        <p className="mt-1 text-sm text-[#475569]">{copy.required}</p>
-        <div className="mt-4 grid gap-x-4 gap-y-5 sm:grid-cols-2">
-          <div>
-            <label htmlFor="insight-industry" className={labelClass}>
-              <Factory size={14} className="shrink-0 text-[#D9A441]" aria-hidden="true" /> {copy.industry}
-            </label>
-            <input id="insight-industry" required minLength={2} maxLength={200}
-              placeholder={copy.industryExample} value={formData.industry}
-              onChange={event => onChange({ industry: event.target.value })} className={inputClass} />
-          </div>
-          <div>
-            <label htmlFor="insight-employees" className={labelClass}>
-              <Users size={14} className="shrink-0 text-[#D9A441]" aria-hidden="true" /> {copy.employees}
-            </label>
-            <select id="insight-employees" required value={formData.employees}
-              onChange={event => onChange({ employees: event.target.value })} className={inputClass}>
-              <option value="" disabled>{copy.selectEmployees}</option>
-              {EMPLOYEE_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </div>
-          <div className="sm:col-span-2">
-            <label htmlFor="insight-location" className={labelClass}>
-              <MapPin size={14} className="shrink-0 text-[#D9A441]" aria-hidden="true" /> {copy.location}
-            </label>
-            <input id="insight-location" required minLength={2} maxLength={300}
-              placeholder={copy.locationExample} value={formData.location}
-              onChange={event => onChange({ location: event.target.value })} className={inputClass} />
-          </div>
+      aside={
+        <div className="min-w-0 px-2 sm:px-4 lg:px-0">
+          <h1 className="text-3xl font-light leading-tight text-[#0B2C6B] md:text-4xl">{copy.title}</h1>
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-[#475569]">{copy.introduction}</p>
+          <section aria-labelledby="insight-instructions-title" className="mt-6 max-w-md text-[#334155]">
+            <h2 id="insight-instructions-title" className="text-base font-semibold text-[#0B2C6B]">{copy.instructions}</h2>
+            <p className="mt-1.5 text-sm leading-relaxed">{copy.rating}</p>
+            <ul className="my-3 divide-y divide-[#DCE4EE] border-y border-[#DCE4EE] text-sm">
+              {LIKERT_OPTIONS.map(({ value }, index) => (
+                <li key={value} className="flex min-w-0 items-center gap-2.5 py-1.5">
+                  <strong className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs ${SCALE_COLORS[value]}`}>
+                    {value}
+                  </strong>
+                  {copy.scale[index]}
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm leading-relaxed">{copy.review}</p>
+          </section>
         </div>
-      </section>
+      }
+    >
+      <div className="space-y-6">
+        <div>
+          <label htmlFor="insight-industry" className={labelClass}>
+            <Factory size={14} className="shrink-0 text-[#D9A441]" aria-hidden="true" /> {copy.industry}
+          </label>
+          <input id="insight-industry" required minLength={2} maxLength={200}
+            placeholder={copy.industryExample} value={formData.industry}
+            onChange={event => onChange({ industry: event.target.value })} className={inputClass} />
+        </div>
+        <div>
+          <label htmlFor="insight-employees" className={labelClass}>
+            <Users size={14} className="shrink-0 text-[#D9A441]" aria-hidden="true" /> {copy.employees}
+          </label>
+          <select id="insight-employees" required value={formData.employees}
+            onChange={event => onChange({ employees: event.target.value })} className={inputClass}>
+            <option value="" disabled>{copy.selectEmployees}</option>
+            {EMPLOYEE_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="insight-location" className={labelClass}>
+            <MapPin size={14} className="shrink-0 text-[#D9A441]" aria-hidden="true" /> {copy.location}
+          </label>
+          <input id="insight-location" required minLength={2} maxLength={300}
+            placeholder={copy.locationExample} value={formData.location}
+            onChange={event => onChange({ location: event.target.value })} className={inputClass} />
+        </div>
+      </div>
     </DiagnosisFormStep>
   );
 }

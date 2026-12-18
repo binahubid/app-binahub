@@ -10,7 +10,7 @@ export const labelClass =
 interface DiagnosisFormStepProps {
   title: string;
   subtitle: string;
-  heading?: "h1" | "h2";
+  aside?: ReactNode;
   backLabel: string;
   submitLabel: string;
   submitIcon?: LucideIcon;
@@ -23,7 +23,7 @@ interface DiagnosisFormStepProps {
 export function DiagnosisFormStep({
   title,
   subtitle,
-  heading: Heading = "h2",
+  aside,
   backLabel,
   submitLabel,
   submitIcon: SubmitIcon = ArrowRight,
@@ -38,17 +38,18 @@ export function DiagnosisFormStep({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -10 }}
-      className="w-full max-w-2xl px-4 py-8 md:py-12"
+      className={`w-full px-4 py-8 md:py-12 ${aside ? "grid max-w-5xl gap-6 lg:grid-cols-2 lg:items-start lg:gap-10" : "max-w-2xl"}`}
     >
+      {aside}
       <form
         aria-labelledby={titleId}
         onSubmit={onSubmit}
         className="rounded-[16px] border border-black/[0.04] bg-white p-6 text-left shadow-[0_18px_54px_-44px_rgba(11,44,107,0.34)] sm:p-8 md:p-12"
       >
         <div className="mb-7 text-center md:mb-9">
-          <Heading id={titleId} className="text-3xl font-light leading-tight text-[#0B2C6B] md:text-4xl">
+          <h2 id={titleId} className="text-3xl font-light leading-tight text-[#0B2C6B] md:text-4xl">
             {title}
-          </Heading>
+          </h2>
           <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#475569] md:mt-4">
             {subtitle}
           </p>
